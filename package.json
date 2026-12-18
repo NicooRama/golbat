@@ -7,7 +7,10 @@
     "dev": "tsx watch --env-file-if-exists=.env src/index.ts",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "start": "node --env-file-if-exists=.env dist/index.js"
+    "start": "node --env-file-if-exists=.env dist/index.js",
+    "deploy:docker": "docker compose --env-file .env.production up -d --build",
+    "deploy:docker:nocache": "docker compose --env-file .env.production build --no-cache && docker compose --env-file .env.production up -d",
+    "deploy:remote": "node deploy-remote.cjs"
   },
   "dependencies": {
     "express": "^5.1.0"
@@ -15,6 +18,7 @@
   "devDependencies": {
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
+    "ssh2": "^2.0.0",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2"
   }

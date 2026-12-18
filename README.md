@@ -41,13 +41,21 @@ types = ["pokemon_iv", "raid"]
 | `POKEMON_IDS` | Lista de ids separados por coma, ej. `1,4,7,147` |
 | `DISCORD_WEBHOOK_URL` | Si está, reenvía cada notificación a Discord |
 
-## Docker
+## Docker / deploy
+
+La config de producción va en `.env.production` (no se commitea; mismas variables que `.env.example`).
 
 ```bash
-cp .env.example .env          # completá WEBHOOK_TOKEN, filtros, Discord...
-docker compose up -d --build
-docker compose logs -f
+# en el server (primera vez: git clone ... ~/Projects/golbat && cp .env.example .env.production)
+npm run deploy:docker           # build + up -d
+npm run deploy:docker:nocache   # rebuild desde cero
+
+# desde tu PC: SSH a consus@192.168.1.38 -> git pull -> deploy:docker
+npm run deploy:remote -- <password>
 ```
+
+`deploy:remote` acepta `SSH_PASSWORD`, `DEPLOY_HOST`, `DEPLOY_USER` y `DEPLOY_PROJECT_DIR`
+(default `~/Projects/golbat`). Deploya lo que esté pusheado a `master`.
 
 - `BIND` (default `127.0.0.1`): interfaz del host donde se publica el puerto. Usá `0.0.0.0` si Golbat
   corre en otra máquina, y en ese caso definí `WEBHOOK_TOKEN`.

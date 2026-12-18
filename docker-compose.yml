@@ -5,7 +5,7 @@ services:
     container_name: golbat-webhook
     restart: unless-stopped
     env_file:
-      - path: .env
+      - path: .env.production
         required: false
     environment:
       HOST: 0.0.0.0 # dentro del contenedor siempre; lo que se expone lo decide `ports`
