@@ -1,51 +1,30 @@
-import express from "express";
+import express, { type NextFunction, type Request, type Response } from "express";
+import { ActiveSpawns } from "./activeSpawns.js";
+import { config } from "./config.js";
+import { devicesRouter } from "./devices/routes.js";
+import { DeviceStore } from "./devices/store.js";
+import { ExpiringSet } from "./expiringSet.js";
 import type { GolbatEnvelope, PokemonMessage, RaidMessage } from "./golbat.js";
+import { mapRouter } from "./mapRoutes.js";
+import { Notifier } from "./notifier.js";
+import { loadPokemonNames, pokemonName } from "./pokemonNames.js";
+import { createPushSender } from "./push/push.js";
 
-const PORT = Number(process.env.PORT ?? 4000);
-// 127.0.0.1 por default: usá 0.0.0.0 solo si Golbat corre en otra máquina/contenedor (y definí WEBHOOK_TOKEN)
-const HOST = process.env.HOST || "127.0.0.1";
-const TOKEN = process.env.WEBHOOK_TOKEN || null;
-const MIN_IV = process.env.MIN_IV ? Number(process.env.MIN_IV) : null;
-const POKEMON_IDS = process.env.POKEMON_IDS
-  ? new Set(process.env.POKEMON_IDS.split(",").map((s) => Number(s.trim())))
-  : null;
-const DISCORD_WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL || null;
-const TIME_ZONE = "America/Argentina/Buenos_Aires"; // GMT-3, sin horario de verano
-// Prefijo de todas las rutas. Coincide con el path público (nginx pasa el path sin reescribir):
-// POST {BASE_PATH} recibe los webhooks, GET {BASE_PATH}/health. "" o "/" = en la raíz.
-const BASE_PATH = "/" + (process.env.BASE_PATH ?? "/golbat").replace(/^\/+|\/+$/g, "");
-
-const app = express();
-app.disable("x-powered-by");
-const router = express.Router();
-
-// Dedupe: clave -> unix (s) hasta el que se recuerda
-const seen = new Map<string, number>();
-const MAX_SEEN = 200_000; // tope duro por si llegan eventos sin tiempo de expiración
-
-/** true la primera vez que se ve `key`; la recuerda hasta `until` (+5 min de margen). */
-function firstTime(key: string, until: number): boolean {
-  if (seen.has(key)) return false;
-  if (seen.size >= MAX_SEEN) seen.delete(seen.keys().next().value!); // descarta la más vieja
-  // Golbat manda 0 cuando no conoce la hora: recordar 1 h
-  seen.set(key, (until || Date.now() / 1000 + 3600) + 300);
-  return true;
-}
-
-// Limpia entradas expiradas cada minuto para que el Map no crezca sin límite
-setInterval(() => {
-  const now = Date.now() / 1000;
-  for (const [key, until] of seen) if (until < now) seen.delete(key);
-}, 60_000).unref();
+const seen = new ExpiringSet();
+const store = new DeviceStore();
+const sender = createPushSender(config.firebaseServiceAccount);
+const notifier = new Notifier(store, sender);
+const spawns = new ActiveSpawns();
 
 const fmtTime = (unix: number): string =>
-  unix ? new Date(unix * 1000).toLocaleTimeString("es-AR", { timeZone: TIME_ZONE, hour12: false }) : "?";
+  unix ? new Date(unix * 1000).toLocaleTimeString("es-AR", { timeZone: config.timeZone, hour12: false }) : "?";
 const mapsLink = (lat: number, lon: number) => `https://maps.google.com/?q=${lat},${lon}`;
 
-async function notify(text: string): Promise<void> {
-  if (!DISCORD_WEBHOOK_URL) return;
+/** Reenvío opcional a Discord (independiente de las pushes de la app). */
+async function notifyDiscord(text: string): Promise<void> {
+  if (!config.discordWebhookUrl) return;
   try {
-    const res = await fetch(DISCORD_WEBHOOK_URL, {
+    const res = await fetch(config.discordWebhookUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ content: text }),
@@ -64,24 +43,28 @@ function ivPercent(m: PokemonMessage): number | null {
 
 function handlePokemon(m: PokemonMessage): void {
   const iv = ivPercent(m);
+  spawns.upsert(m, iv); // el mapa siempre muestra el último estado del encuentro
   // Golbat manda el mismo encounter primero sin IV y después con IV (y otra vez si cambia de especie, ej. Ditto)
-  if (!firstTime(`pokemon:${m.encounter_id}:${m.pokemon_id}:${iv == null ? "noiv" : "iv"}`, m.disappear_time)) return;
+  if (!seen.firstTime(`pokemon:${m.encounter_id}:${m.pokemon_id}:${iv == null ? "noiv" : "iv"}`, m.disappear_time)) return;
 
-  if (POKEMON_IDS && !POKEMON_IDS.has(m.pokemon_id)) return;
-  if (MIN_IV != null && (iv == null || iv < MIN_IV)) return;
+  notifier.onPokemon({ message: m, iv }); // pushes: cada dispositivo con sus filtros
 
-  const line = `#${m.pokemon_id} IV:${iv ?? "?"} CP:${m.cp ?? "?"} @ ${m.latitude},${m.longitude} hasta ${fmtTime(m.disappear_time)}${m.disappear_time_verified ? "" : " (estimado)"}`;
+  // Log de consola / Discord: filtros globales del .env
+  if (config.logPokemonIds && !config.logPokemonIds.has(m.pokemon_id)) return;
+  if (config.logMinIv != null && (iv == null || iv < config.logMinIv)) return;
+  const line = `${pokemonName(m.pokemon_id)} IV:${iv ?? "?"} CP:${m.cp ?? "?"} @ ${m.latitude},${m.longitude} hasta ${fmtTime(m.disappear_time)}${m.disappear_time_verified ? "" : " (estimado)"}`;
   console.log(line);
-  void notify(`${line}\n${mapsLink(m.latitude, m.longitude)}`);
+  void notifyDiscord(`${line}\n${mapsLink(m.latitude, m.longitude)}`);
 }
 
 function handleRaid(m: RaidMessage): void {
   // Golbat reenvía la raid en cada cambio (RSVPs, etc.). Huevo -> eclosión (cambia pokemon_id) sí se notifica.
-  if (!firstTime(`raid:${m.gym_id}:${m.start}:${m.pokemon_id}`, m.end)) return;
+  if (!seen.firstTime(`raid:${m.gym_id}:${m.start}:${m.pokemon_id}`, m.end)) return;
 
-  const line = `Raid nivel ${m.level} en ${m.gym_name || m.gym_id}, boss #${m.pokemon_id || "huevo"} (${fmtTime(m.start)}–${fmtTime(m.end)})`;
+  const boss = m.pokemon_id ? pokemonName(m.pokemon_id) : "huevo";
+  const line = `Raid nivel ${m.level} en ${m.gym_name || m.gym_id}, boss ${boss} (${fmtTime(m.start)}–${fmtTime(m.end)})`;
   console.log(line);
-  void notify(`${line}\n${mapsLink(m.latitude, m.longitude)}`);
+  void notifyDiscord(`${line}\n${mapsLink(m.latitude, m.longitude)}`);
 }
 
 function handleEvent(event: GolbatEnvelope): void {
@@ -94,16 +77,21 @@ function handleEvent(event: GolbatEnvelope): void {
   }
 }
 
-function checkToken(req: express.Request, res: express.Response, next: express.NextFunction): void {
-  if (TOKEN && req.query.token !== TOKEN && req.get("x-webhook-token") !== TOKEN) {
+function checkWebhookToken(req: Request, res: Response, next: NextFunction): void {
+  const token = config.webhookToken;
+  if (token && req.query.token !== token && req.get("x-webhook-token") !== token) {
     res.sendStatus(401);
     return;
   }
   next();
 }
 
-// El token se valida antes de parsear el body: no se procesan hasta 10 MB de alguien sin token
-router.post("/", checkToken, express.json({ limit: "10mb" }), (req, res) => {
+const app = express();
+app.disable("x-powered-by");
+const router = express.Router();
+
+// Webhooks de Golbat. El token se valida antes de parsear el body: no se procesan hasta 10 MB de alguien sin token
+router.post("/", checkWebhookToken, express.json({ limit: "10mb" }), (req, res) => {
   if (!Array.isArray(req.body)) {
     res.sendStatus(400);
     return;
@@ -122,15 +110,48 @@ router.post("/", checkToken, express.json({ limit: "10mb" }), (req, res) => {
 });
 
 router.get("/health", (_req, res) => {
-  res.json({ ok: true, tracked: seen.size });
+  res.json({ ok: true, tracked: seen.size, devices: store.size, activeSpawns: spawns.size, push: sender.mode, pushesSent: notifier.sent });
 });
 
-app.use(BASE_PATH, router);
+router.use("/devices", devicesRouter(store, notifier, config.apiKey));
+router.use(mapRouter(spawns, config.apiKey));
 
-app.listen(PORT, HOST, () => {
-  const base = BASE_PATH === "/" ? "" : BASE_PATH;
-  console.log(`Escuchando webhooks de Golbat en http://${HOST}:${PORT}${base || "/"} (health: ${base}/health)`);
-  if (!TOKEN && HOST !== "127.0.0.1" && HOST !== "localhost") {
-    console.warn("⚠ Escuchando fuera de localhost sin WEBHOOK_TOKEN: cualquiera puede mandar eventos");
+app.use(config.basePath, router);
+
+// Express 5 manda acá los errores de los handlers async (ej. Mongo caído)
+app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  const status = (err as { status?: number }).status;
+  if (status && status < 500) {
+    res.status(status).json({ error: (err as Error).message }); // ej. JSON mal formado
+    return;
   }
+  console.error("Error no manejado:", err);
+  res.status(500).json({ error: "Error interno" });
+});
+
+async function main() {
+  await store.connect(config.mongoUri);
+  console.log(`Mongo conectado: ${store.size} dispositivo(s)`);
+  void loadPokemonNames();
+
+  const server = app.listen(config.port, config.host, () => {
+    const base = config.basePath === "/" ? "" : config.basePath;
+    console.log(`Escuchando webhooks de Golbat en http://${config.host}:${config.port}${base || "/"} (health: ${base}/health)`);
+    if (!config.webhookToken && config.host !== "127.0.0.1" && config.host !== "localhost") {
+      console.warn("⚠ Escuchando fuera de localhost sin WEBHOOK_TOKEN: cualquiera puede mandar eventos");
+    }
+    if (!config.apiKey) console.warn("⚠ API_KEY no definida: la API de dispositivos responde 503");
+  });
+
+  const shutdown = () => {
+    server.close(() => void store.close().finally(() => process.exit(0)));
+    setTimeout(() => process.exit(0), 5_000).unref();
+  };
+  process.on("SIGTERM", shutdown);
+  process.on("SIGINT", shutdown);
+}
+
+main().catch((err) => {
+  console.error("No se pudo arrancar:", err);
+  process.exit(1);
 });

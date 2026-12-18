@@ -10,6 +10,9 @@ services:
     environment:
       HOST: 0.0.0.0 # dentro del contenedor siempre; lo que se expone lo decide `ports`
       PORT: 4000
+    volumes:
+      # Service account de Firebase (no se commitea): FIREBASE_SERVICE_ACCOUNT=/app/secrets/<archivo>.json
+      - ./secrets:/app/secrets:ro
     ports:
       # BIND=127.0.0.1 (default): solo accesible desde el propio server.
       # BIND=0.0.0.0 si Golbat corre en otra máquina (y definí WEBHOOK_TOKEN).
@@ -19,10 +22,13 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-    # Si Golbat corre en Docker en el mismo server, uní ambos a una red compartida
-    # y en Golbat usá url = "http://golbat-webhook:4000/golbat":
-    # networks: [golbat]
+    # consus-network: la red compartida del server donde está el contenedor "mongodb"
+    # (MONGO_URI=mongodb://mongodb:27017/golbat). Si Golbat corre en Docker, sumalo a esta red
+    # y apuntalo a http://golbat-webhook:4000/golbat.
+    networks:
+      - default
+      - consus-network
 
-# networks:
-#   golbat:
-#     external: true   # docker network create golbat
+networks:
+  consus-network:
+    external: true

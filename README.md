@@ -1,16 +1,62 @@
 # golbat-webhook
 
-Recibe los webhooks de [Golbat](https://github.com/UnownHash/Golbat) y procesa Pokémon y raids.
+Recibe los webhooks de [Golbat](https://github.com/UnownHash/Golbat) y manda notificaciones push (FCM)
+a la app mobile según los filtros y la ubicación de cada dispositivo.
+
+```
+Golbat ──POST /golbat──▶ golbat-webhook ──FCM──▶ 📱 app (Flutter)
+                              ▲
+              app: registra token, filtros y ubicación (/golbat/devices)
+```
 
 ## Endpoints
 
 | Método | Ruta | |
 |---|---|---|
 | `POST` | `/golbat` | Recibe los lotes de eventos de Golbat (requiere token si `WEBHOOK_TOKEN` está definido) |
-| `GET` | `/golbat/health` | `{ ok, tracked }`, sin token |
+| `GET` | `/golbat/health` | `{ ok, tracked, devices, push, pushesSent }`, sin token |
+| | `/golbat/devices/...` | API de la app mobile (ver abajo), requiere `X-Api-Key` |
 
 El prefijo `/golbat` sale de `BASE_PATH` y coincide con el path público:
 `https://kaizenrecord.com/golbat`.
+
+## API de la app mobile
+
+Auth: header `X-Api-Key: <API_KEY>` (o `Authorization: Bearer <API_KEY>`). `:id` lo genera la app
+una vez (UUID, 8–64 caracteres `[A-Za-z0-9_-]`) y lo guarda localmente.
+
+| Método | Ruta | Body | |
+|---|---|---|---|
+| `PUT` | `/golbat/devices/:id` | `{ platform: "android"\|"ios", pushToken?: string\|null }` | Alta/actualización. Llamarlo al abrir la app y cuando FCM rota el token |
+| `GET` | `/golbat/devices/:id` | | Dispositivo con filtros y ubicación |
+| `PATCH` | `/golbat/devices/:id/filters` | `{ enabled?, minIv?, boxKm?, pokemonIds? }` | Cambia filtros (merge) |
+| `PUT` | `/golbat/devices/:id/location` | `{ lat, lon, accuracy? }` | Ubicación actual |
+| `POST` | `/golbat/devices/:id/test` | | Manda una push de prueba |
+| `DELETE` | `/golbat/devices/:id` | | Baja |
+
+Para el mapa:
+
+| Método | Ruta | |
+|---|---|---|
+| `GET` | `/golbat/pokemon?minLat&maxLat&minLon&maxLon[&minIv][&pokemonIds=1,4,7]` | Pokémon activos en la zona (máx. 0.5° de lado, 1000 resultados, ordenados por IV) |
+| `GET` | `/golbat/pokemon-names` | `[{ id, name }]` para el selector de especies |
+
+Filtros por defecto: `{ enabled: true, minIv: 100, boxKm: 2, pokemonIds: null }` → Pokémon 100% dentro de un
+cuadrado de 2 km de lado centrado en la última ubicación. `minIv: 0` también avisa los que no tienen IV;
+`pokemonIds: null` = todas las especies.
+
+No se notifica si la ubicación tiene más de `LOCATION_MAX_AGE_HOURS` (6 h), si al Pokémon le quedan menos
+de `MIN_SECONDS_LEFT` (60 s), ni dos veces el mismo encuentro al mismo dispositivo.
+
+### La push
+
+- **notification**: título `Dragonite · 100% · PC 3792`, cuerpo `620 m al NE · se va 17:36 (15 min)`
+  (`~` si la hora es estimada).
+- **data** (strings): `type=pokemon`, `encounterId`, `pokemonId`, `form`, `lat`, `lon`, `iv`, `cp`,
+  `level`, `disappearTime` (unix s), `disappearTimeVerified`.
+- Android: canal `spawns` (la app lo crea), prioridad alta, expira al despawn, `tag` por encuentro.
+
+Sin `FIREBASE_SERVICE_ACCOUNT` funciona en **dry-run**: las pushes se muestran en consola.
 
 ## Uso
 
@@ -37,13 +83,18 @@ types = ["pokemon_iv", "raid"]
 | `BASE_PATH` | Prefijo de las rutas (default `/golbat`) |
 | `HOST` | Interfaz donde escucha (default `127.0.0.1`; `0.0.0.0` para exponerlo) |
 | `WEBHOOK_TOKEN` | Si está, exige `?token=` en la URL o el header `X-Webhook-Token` |
-| `MIN_IV` | Solo Pokémon con IV ≥ este valor (0–100) |
-| `POKEMON_IDS` | Lista de ids separados por coma, ej. `1,4,7,147` |
+| `MONGO_URI` | Mongo de los dispositivos (default `mongodb://127.0.0.1:27017/golbat`) |
+| `API_KEY` | API key de la app mobile |
+| `FIREBASE_SERVICE_ACCOUNT` | Ruta al JSON de la service account de Firebase (vacío = dry-run) |
+| `LOCATION_MAX_AGE_HOURS` | Ubicación más vieja que esto no notifica (default 6) |
+| `MIN_SECONDS_LEFT` | Pokémon con menos tiempo que esto no notifica (default 60) |
+| `MIN_IV` | Log de consola/Discord: solo IV ≥ este valor (0–100) |
+| `POKEMON_IDS` | Log de consola/Discord: lista de ids separados por coma, ej. `1,4,7,147` |
 | `DISCORD_WEBHOOK_URL` | Si está, reenvía cada notificación a Discord |
 
 ## Docker / deploy
 
-La config de producción va en `.env.production` (no se commitea; mismas variables que `.env.example`).
+La config de producción va en `.env.production` y el JSON de Firebase en `secrets/` (no se commitea; mismas variables que `.env.example`).
 
 ```bash
 # en el server (primera vez: git clone ... ~/Projects/golbat && cp .env.example .env.production)
