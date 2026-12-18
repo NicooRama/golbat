@@ -26,6 +26,34 @@ const REGIONAL: Record<string, string> = {
   "Blaze Breed": "de Paldea (Llama)",
   "Aqua Breed": "de Paldea (Agua)",
 };
+/** Traducciones de los nombres de forma más comunes (el resto queda en inglés) */
+const SPANISH: Record<string, string> = {
+  "Dusk Form": "Crepúsculo",
+  "Midday Form": "Diurna",
+  "Midnight Form": "Nocturna",
+  "Sunny Form": "Sol",
+  "Rainy Form": "Lluvia",
+  "Snowy Form": "Nieve",
+  Female: "Hembra",
+  "Origin Forme": "Origen",
+  "Altered Forme": "Modificada",
+  "Incarnate Forme": "Avatar",
+  "Therian Forme": "Tótem",
+  "Plant Cloak": "Tronco Planta",
+  "Sandy Cloak": "Tronco Arena",
+  "Trash Cloak": "Tronco Basura",
+  "West Sea": "Mar Oeste",
+  "East Sea": "Mar Este",
+  "Spring Form": "Primavera",
+  "Summer Form": "Verano",
+  "Autumn Form": "Otoño",
+  "Winter Form": "Invierno",
+  "Red Flower": "Flor Roja",
+  "Yellow Flower": "Flor Amarilla",
+  "Orange Flower": "Flor Naranja",
+  "Blue Flower": "Flor Azul",
+  "White Flower": "Flor Blanca",
+};
 const IGNORED = new Set(["Unset", "Normal", "Shadow", "Purified"]);
 
 async function getJson<T>(url: string): Promise<T> {
@@ -59,7 +87,7 @@ export function withForm(speciesName: string, pokemonId: number, form: number | 
   const name = formNames.get(`${pokemonId}:${form}`);
   if (!name) return speciesName;
   const regional = REGIONAL[name];
-  return regional ? `${speciesName} ${regional}` : `${speciesName} (${name})`;
+  return regional ? `${speciesName} ${regional}` : `${speciesName} (${SPANISH[name] ?? name})`;
 }
 
 /** URL del sprite: el de la forma si UICONS lo tiene, si no el de la especie. */
@@ -71,3 +99,21 @@ export function pokemonIcon(pokemonId: number, form: number | null | undefined):
 /** Nombre de especie + forma, ej. "Ponyta de Galar". */
 export const pokemonFullName = (pokemonId: number, form: number | null | undefined): string =>
   withForm(pokemonName(pokemonId), pokemonId, form);
+
+/** Formas elegibles en el filtro de la app, ordenadas por número: [{ id, form, name: "Rockruff (Crepúsculo)" }] */
+export const allPokemonForms = (): { id: number; form: number; name: string }[] =>
+  [...formNames.keys()]
+    .map((key) => key.split(":").map(Number) as [number, number])
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1])
+    .map(([id, form]) => ({ id, form, name: pokemonFullName(id, form) }));
+
+/**
+ * Filtro de especies/formas (el mismo para notificaciones y mapa): pasa si la especie está en
+ * `pokemonIds` (cualquier forma) o la forma está en `pokemonForms` ("744:2737"). Sin ninguno de los dos: todo.
+ */
+export function speciesMatcher(pokemonIds: readonly number[] | null | undefined, pokemonForms: readonly string[] | null | undefined) {
+  if (!pokemonIds && !pokemonForms?.length) return () => true;
+  const ids = new Set(pokemonIds ?? []);
+  const forms = new Set(pokemonForms ?? []);
+  return (pokemonId: number, form: number | null | undefined) => ids.has(pokemonId) || forms.has(`${pokemonId}:${form ?? 0}`);
+}

@@ -4,7 +4,7 @@ import type { DeviceStore } from "./devices/store.js";
 import { ExpiringSet } from "./expiringSet.js";
 import { direction, distanceMeters, inArea } from "./geo.js";
 import type { PokemonMessage } from "./golbat.js";
-import { pokemonFullName, pokemonIcon } from "./pokemonForms.js";
+import { pokemonFullName, pokemonIcon, speciesMatcher } from "./pokemonForms.js";
 import type { PushMessage, PushSender } from "./push/push.js";
 
 const fmtClock = (unix: number) =>
@@ -30,7 +30,7 @@ export function matches(device: Device, { message: m, iv }: MatchablePokemon, no
   if (nowMs - location.updatedAt.getTime() > config.locationMaxAgeHours * 3_600_000) return false;
 
   if (iv == null ? filters.minIv > 0 : iv < filters.minIv) return false;
-  if (filters.pokemonIds && !filters.pokemonIds.includes(m.pokemon_id)) return false;
+  if (!speciesMatcher(filters.pokemonIds, filters.pokemonForms)(m.pokemon_id, m.form)) return false;
   return inArea(location, { lat: m.latitude, lon: m.longitude }, filters.boxKm, filters.areaShape);
 }
 
@@ -78,7 +78,12 @@ export function buildPokemonPush(device: Device, { message: m, iv }: MatchablePo
 function samplePokemon(device: Device): MatchablePokemon {
   const here = device.location!;
   const now = Math.floor(Date.now() / 1000);
-  const [pokemonId, form] = device.filters.pokemonIds?.length ? [device.filters.pokemonIds[0]!, 0] : [77, 2336];
+  const { pokemonIds, pokemonForms } = device.filters;
+  const [pokemonId, form] = pokemonIds?.length
+    ? [pokemonIds[0]!, 0]
+    : pokemonForms?.length
+      ? (pokemonForms[0]!.split(":").map(Number) as [number, number])
+      : [77, 2336];
   const dLat = 0.0016; // ~180 m al N y ~180 m al E
   const dLon = dLat / Math.max(Math.cos((here.lat * Math.PI) / 180), 1e-6);
   const message = {
@@ -122,7 +127,7 @@ export class Notifier {
 
   /**
    * Push de prueba igual a una real: un Pokémon inventado (100%, a ~250 m al NE, se va en 20 min).
-   * Especie: la primera de los filtros del dispositivo, o Ponyta de Galar. Requiere ubicación.
+   * Especie: la primera de los filtros del dispositivo (o su primera forma), o Ponyta de Galar. Requiere ubicación.
    */
   async sendTest(device: Device) {
     return this.sender.send(buildPokemonPush(device, samplePokemon(device)));

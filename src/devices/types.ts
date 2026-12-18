@@ -39,6 +39,8 @@ export const pokemonFiltersSchema = z.object({
   areaShape: z.enum(["square", "circle"]).optional(),
   /** Solo estas especies (n° de Pokédex). null = todas */
   pokemonIds: z.array(z.number().int().min(1).max(2000)).max(2000).nullable(),
+  /** Además de `pokemonIds`: formas puntuales, "especie:forma" (ej. "744:2737" = Rockruff Crepúsculo). null = ninguna */
+  pokemonForms: z.array(z.string().regex(/^\d+:\d+$/)).max(2000).nullable().optional(),
 });
 export type PokemonFilters = z.infer<typeof pokemonFiltersSchema>;
 
@@ -48,6 +50,7 @@ export const DEFAULT_FILTERS: PokemonFilters = {
   boxKm: 2,
   areaShape: "square",
   pokemonIds: null,
+  pokemonForms: null,
 };
 
 export const deviceIdSchema = z.string().regex(/^[A-Za-z0-9_-]{8,64}$/, "deviceId inválido");

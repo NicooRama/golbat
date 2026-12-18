@@ -70,7 +70,11 @@ export class ActiveSpawns {
   }
 
   /** Spawns dentro del rectángulo, ordenados por IV (los sin IV al final), hasta `limit`. */
-  query(bounds: BoundsQuery, filter: { minIv?: number; pokemonIds?: Set<number> }, limit: number): Spawn[] {
+  query(
+    bounds: BoundsQuery,
+    filter: { minIv?: number; species?: (pokemonId: number, form: number) => boolean },
+    limit: number,
+  ): Spawn[] {
     const now = Date.now() / 1000;
     const result: Spawn[] = [];
     for (const { spawn, expiresAt } of this.spawns.values()) {
@@ -78,7 +82,7 @@ export class ActiveSpawns {
       if (spawn.lat < bounds.minLat || spawn.lat > bounds.maxLat) continue;
       if (spawn.lon < bounds.minLon || spawn.lon > bounds.maxLon) continue;
       if (filter.minIv != null && filter.minIv > 0 && (spawn.iv == null || spawn.iv < filter.minIv)) continue;
-      if (filter.pokemonIds && !filter.pokemonIds.has(spawn.pokemonId)) continue;
+      if (filter.species && !filter.species(spawn.pokemonId, spawn.form)) continue;
       result.push(spawn);
     }
     result.sort((a, b) => (b.iv ?? -1) - (a.iv ?? -1));
