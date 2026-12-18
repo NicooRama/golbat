@@ -2,7 +2,8 @@ import express from "express";
 import { z } from "zod";
 import type { ActiveSpawns } from "./activeSpawns.js";
 import { apiKeyAuth } from "./devices/routes.js";
-import { allPokemonNames, pokemonName } from "./pokemonNames.js";
+import { pokemonFullName, pokemonIcon } from "./pokemonForms.js";
+import { allPokemonNames } from "./pokemonNames.js";
 
 /** Lado máximo de la zona consultable, en grados (~55 km): evita pedir "todo el mapa". */
 const MAX_SPAN_DEG = 0.5;
@@ -44,7 +45,7 @@ export function mapRouter(spawns: ActiveSpawns, apiKey: string | null) {
     const list = spawns.query(bounds, { minIv, pokemonIds }, MAX_RESULTS);
     res.json({
       now: Math.floor(Date.now() / 1000),
-      pokemon: list.map((s) => ({ ...s, name: pokemonName(s.pokemonId) })),
+      pokemon: list.map((s) => ({ ...s, name: pokemonFullName(s.pokemonId, s.form), icon: pokemonIcon(s.pokemonId, s.form) })),
     });
   });
 

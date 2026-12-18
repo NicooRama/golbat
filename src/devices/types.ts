@@ -33,8 +33,10 @@ export const pokemonFiltersSchema = z.object({
   enabled: z.boolean(),
   /** IV mínimo 0–100. Con 0 también avisa los que todavía no tienen IV. */
   minIv: z.number().int().min(0).max(100),
-  /** Lado del cuadrado centrado en la ubicación del dispositivo, en km */
+  /** Tamaño del área centrada en la ubicación del dispositivo, en km: lado del cuadrado o diámetro del círculo */
   boxKm: z.number().min(0.1).max(50),
+  /** Forma del área. Los dispositivos viejos no lo tienen: falta = "square" */
+  areaShape: z.enum(["square", "circle"]).optional(),
   /** Solo estas especies (n° de Pokédex). null = todas */
   pokemonIds: z.array(z.number().int().min(1).max(2000)).max(2000).nullable(),
 });
@@ -44,6 +46,7 @@ export const DEFAULT_FILTERS: PokemonFilters = {
   enabled: true,
   minIv: 100,
   boxKm: 2,
+  areaShape: "square",
   pokemonIds: null,
 };
 

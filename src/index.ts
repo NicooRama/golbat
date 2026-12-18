@@ -7,6 +7,7 @@ import { ExpiringSet } from "./expiringSet.js";
 import type { GolbatEnvelope, PokemonMessage, RaidMessage } from "./golbat.js";
 import { mapRouter } from "./mapRoutes.js";
 import { Notifier } from "./notifier.js";
+import { loadPokemonForms, pokemonFullName } from "./pokemonForms.js";
 import { loadPokemonNames, pokemonName } from "./pokemonNames.js";
 import { createPushSender } from "./push/push.js";
 
@@ -52,7 +53,7 @@ function handlePokemon(m: PokemonMessage): void {
   // Log de consola / Discord: filtros globales del .env
   if (config.logPokemonIds && !config.logPokemonIds.has(m.pokemon_id)) return;
   if (config.logMinIv != null && (iv == null || iv < config.logMinIv)) return;
-  const line = `${pokemonName(m.pokemon_id)} IV:${iv ?? "?"} CP:${m.cp ?? "?"} @ ${m.latitude},${m.longitude} hasta ${fmtTime(m.disappear_time)}${m.disappear_time_verified ? "" : " (estimado)"}`;
+  const line = `${pokemonFullName(m.pokemon_id, m.form)} IV:${iv ?? "?"} CP:${m.cp ?? "?"} @ ${m.latitude},${m.longitude} hasta ${fmtTime(m.disappear_time)}${m.disappear_time_verified ? "" : " (estimado)"}`;
   console.log(line);
   void notifyDiscord(`${line}\n${mapsLink(m.latitude, m.longitude)}`);
 }
@@ -133,6 +134,7 @@ async function main() {
   await store.connect(config.mongoUri);
   console.log(`Mongo conectado: ${store.size} dispositivo(s)`);
   void loadPokemonNames();
+  void loadPokemonForms();
 
   const server = app.listen(config.port, config.host, () => {
     const base = config.basePath === "/" ? "" : config.basePath;

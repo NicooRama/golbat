@@ -16,9 +16,9 @@ import {
  *
  *   PUT    /devices/:id           { platform, pushToken? }   alta / actualización (idempotente)
  *   GET    /devices/:id                                      dispositivo con filtros y ubicación
- *   PATCH  /devices/:id/filters   { minIv?, boxKm?, ... }    cambia filtros (merge)
+ *   PATCH  /devices/:id/filters   { minIv?, boxKm?, areaShape?, ... } cambia filtros (merge)
  *   PUT    /devices/:id/location  { lat, lon, accuracy? }    actualiza la ubicación
- *   POST   /devices/:id/test                                 manda una push de prueba
+ *   POST   /devices/:id/test                                 push de prueba igual a una real (Pokémon inventado cerca)
  *   DELETE /devices/:id                                      baja
  *
  * Auth: header `X-Api-Key: <API_KEY>` o `Authorization: Bearer <API_KEY>`.
@@ -112,6 +112,10 @@ export function devicesRouter(store: DeviceStore, notifier: Notifier, apiKey: st
     if (!device) return;
     if (!device.push) {
       res.status(409).json({ error: "El dispositivo no tiene push token" });
+      return;
+    }
+    if (!device.location) {
+      res.status(409).json({ error: "El servidor todavía no recibió tu ubicación" });
       return;
     }
     const result = await notifier.sendTest(device);

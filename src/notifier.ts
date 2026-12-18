@@ -2,9 +2,9 @@ import { config } from "./config.js";
 import type { Device } from "./devices/types.js";
 import type { DeviceStore } from "./devices/store.js";
 import { ExpiringSet } from "./expiringSet.js";
-import { direction, distanceMeters, inSquare } from "./geo.js";
+import { direction, distanceMeters, inArea } from "./geo.js";
 import type { PokemonMessage } from "./golbat.js";
-import { pokemonName } from "./pokemonNames.js";
+import { pokemonFullName, pokemonIcon } from "./pokemonForms.js";
 import type { PushMessage, PushSender } from "./push/push.js";
 
 const fmtClock = (unix: number) =>
@@ -31,7 +31,7 @@ export function matches(device: Device, { message: m, iv }: MatchablePokemon, no
 
   if (iv == null ? filters.minIv > 0 : iv < filters.minIv) return false;
   if (filters.pokemonIds && !filters.pokemonIds.includes(m.pokemon_id)) return false;
-  return inSquare(location, { lat: m.latitude, lon: m.longitude }, filters.boxKm);
+  return inArea(location, { lat: m.latitude, lon: m.longitude }, filters.boxKm, filters.areaShape);
 }
 
 export function buildPokemonPush(device: Device, { message: m, iv }: MatchablePokemon): PushMessage {
@@ -39,7 +39,8 @@ export function buildPokemonPush(device: Device, { message: m, iv }: MatchablePo
   const spot = { lat: m.latitude, lon: m.longitude };
   const meters = distanceMeters(here, spot);
 
-  const title = [pokemonName(m.pokemon_id), iv != null ? `${iv}%` : null, m.cp != null ? `PC ${m.cp}` : null]
+  const name = pokemonFullName(m.pokemon_id, m.form);
+  const title = [name, iv != null ? `${iv}%` : null, m.cp != null ? `PC ${m.cp}` : null]
     .filter(Boolean)
     .join(" · ");
 
@@ -60,7 +61,8 @@ export function buildPokemonPush(device: Device, { message: m, iv }: MatchablePo
       type: "pokemon",
       encounterId: m.encounter_id,
       pokemonId: String(m.pokemon_id),
-      name: pokemonName(m.pokemon_id),
+      name,
+      icon: pokemonIcon(m.pokemon_id, m.form),
       form: String(m.form ?? 0),
       lat: String(m.latitude),
       lon: String(m.longitude),
@@ -71,6 +73,29 @@ export function buildPokemonPush(device: Device, { message: m, iv }: MatchablePo
       disappearTimeVerified: String(Boolean(m.disappear_time_verified)),
     },
   };
+}
+
+function samplePokemon(device: Device): MatchablePokemon {
+  const here = device.location!;
+  const now = Math.floor(Date.now() / 1000);
+  const [pokemonId, form] = device.filters.pokemonIds?.length ? [device.filters.pokemonIds[0]!, 0] : [77, 2336];
+  const dLat = 0.0016; // ~180 m al N y ~180 m al E
+  const dLon = dLat / Math.max(Math.cos((here.lat * Math.PI) / 180), 1e-6);
+  const message = {
+    encounter_id: `test-${now}`,
+    pokemon_id: pokemonId,
+    form,
+    latitude: here.lat + dLat,
+    longitude: here.lon + dLon,
+    disappear_time: now + 20 * 60,
+    disappear_time_verified: true,
+    individual_attack: 15,
+    individual_defense: 15,
+    individual_stamina: 15,
+    cp: 1234,
+    pokemon_level: 30,
+  } as PokemonMessage;
+  return { message, iv: 100 };
 }
 
 /** Cruza cada Pokémon contra los dispositivos y manda las pushes que correspondan. */
@@ -95,14 +120,12 @@ export class Notifier {
     }
   }
 
-  /** Push de prueba para verificar que el dispositivo recibe notificaciones. */
+  /**
+   * Push de prueba igual a una real: un Pokémon inventado (100%, a ~250 m al NE, se va en 20 min).
+   * Especie: la primera de los filtros del dispositivo, o Ponyta de Galar. Requiere ubicación.
+   */
   async sendTest(device: Device) {
-    return this.sender.send({
-      token: device.push!.token,
-      title: "Golbat: notificación de prueba",
-      body: "Si ves esto, las notificaciones funcionan 🎉",
-      data: { type: "test" },
-    });
+    return this.sender.send(buildPokemonPush(device, samplePokemon(device)));
   }
 
   private async deliver(device: Device, message: PushMessage): Promise<void> {

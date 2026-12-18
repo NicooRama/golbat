@@ -34,3 +34,8 @@ export function direction(from: LatLon, to: LatLon): string {
   const bearing = ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
   return DIRECTIONS[Math.round(bearing / 45) % 8]!;
 }
+
+/** true si `point` cae dentro del área: cuadrado de `sizeKm` de lado o círculo de `sizeKm` de diámetro. */
+export function inArea(center: LatLon, point: LatLon, sizeKm: number, shape: "square" | "circle" = "square"): boolean {
+  return shape === "circle" ? distanceMeters(center, point) <= (sizeKm / 2) * 1000 : inSquare(center, point, sizeKm);
+}

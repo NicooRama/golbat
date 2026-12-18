@@ -29,7 +29,7 @@ una vez (UUID, 8–64 caracteres `[A-Za-z0-9_-]`) y lo guarda localmente.
 |---|---|---|---|
 | `PUT` | `/golbat/devices/:id` | `{ platform: "android"\|"ios", pushToken?: string\|null }` | Alta/actualización. Llamarlo al abrir la app y cuando FCM rota el token |
 | `GET` | `/golbat/devices/:id` | | Dispositivo con filtros y ubicación |
-| `PATCH` | `/golbat/devices/:id/filters` | `{ enabled?, minIv?, boxKm?, pokemonIds? }` | Cambia filtros (merge) |
+| `PATCH` | `/golbat/devices/:id/filters` | `{ enabled?, minIv?, boxKm?, areaShape?, pokemonIds? }` | Cambia filtros (merge) |
 | `PUT` | `/golbat/devices/:id/location` | `{ lat, lon, accuracy? }` | Ubicación actual |
 | `POST` | `/golbat/devices/:id/test` | | Manda una push de prueba |
 | `DELETE` | `/golbat/devices/:id` | | Baja |
@@ -41,9 +41,9 @@ Para el mapa:
 | `GET` | `/golbat/pokemon?minLat&maxLat&minLon&maxLon[&minIv][&pokemonIds=1,4,7]` | Pokémon activos en la zona (máx. 0.5° de lado, 1000 resultados, ordenados por IV) |
 | `GET` | `/golbat/pokemon-names` | `[{ id, name }]` para el selector de especies |
 
-Filtros por defecto: `{ enabled: true, minIv: 100, boxKm: 2, pokemonIds: null }` → Pokémon 100% dentro de un
+Filtros por defecto: `{ enabled: true, minIv: 100, boxKm: 2, areaShape: "square", pokemonIds: null }` → Pokémon 100% dentro de un
 cuadrado de 2 km de lado centrado en la última ubicación. `minIv: 0` también avisa los que no tienen IV;
-`pokemonIds: null` = todas las especies.
+`pokemonIds: null` = todas las especies. `areaShape: "circle"` usa un círculo de `boxKm` de diámetro.
 
 No se notifica si la ubicación tiene más de `LOCATION_MAX_AGE_HOURS` (6 h), si al Pokémon le quedan menos
 de `MIN_SECONDS_LEFT` (60 s), ni dos veces el mismo encuentro al mismo dispositivo.
