@@ -1,0 +1,28 @@
+services:
+  golbat-webhook:
+    build: .
+    image: golbat-webhook:latest
+    container_name: golbat-webhook
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      HOST: 0.0.0.0 # dentro del contenedor siempre; lo que se expone lo decide `ports`
+      PORT: 4000
+    ports:
+      # BIND=127.0.0.1 (default): solo accesible desde el propio server.
+      # BIND=0.0.0.0 si Golbat corre en otra máquina (y definí WEBHOOK_TOKEN).
+      - "${BIND:-127.0.0.1}:${PUBLIC_PORT:-4000}:4000"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    # Si Golbat corre en Docker en el mismo server, uní ambos a una red compartida
+    # y en Golbat usá url = "http://golbat-webhook:4000/golbat":
+    # networks: [golbat]
+
+# networks:
+#   golbat:
+#     external: true   # docker network create golbat
