@@ -15,6 +15,7 @@ Golbat ──POST /golbat──▶ golbat-webhook ──FCM──▶ 📱 app (F
 |---|---|---|
 | `POST` | `/golbat` | Recibe los lotes de eventos de Golbat (requiere token si `WEBHOOK_TOKEN` está definido) |
 | `GET` | `/golbat/health` | `{ ok, tracked, devices, push, pushesSent }`, sin token |
+| `GET` | `/golbat/push-map/<uuid>.jpg` | Imagen del mapa de una push (pública, vive hasta que despawnea el Pokémon) |
 | | `/golbat/devices/...` | API de la app mobile (ver abajo), requiere `X-Api-Key` |
 
 El prefijo `/golbat` sale de `BASE_PATH` y coincide con el path público:
@@ -31,7 +32,7 @@ una vez (UUID, 8–64 caracteres `[A-Za-z0-9_-]`) y lo guarda localmente.
 | `GET` | `/golbat/devices/:id` | | Dispositivo con filtros y ubicación |
 | `PATCH` | `/golbat/devices/:id/filters` | `{ enabled?, minIv?, boxKm?, areaShape?, pokemonIds?, pokemonForms? }` | Cambia filtros (merge) |
 | `PUT` | `/golbat/devices/:id/location` | `{ lat, lon, accuracy? }` | Ubicación actual |
-| `POST` | `/golbat/devices/:id/test` | | Manda una push de prueba |
+| `POST` | `/golbat/devices/:id/test` | | Push de prueba igual a una real (Pokémon inventado cerca, con imagen del mapa) |
 | `DELETE` | `/golbat/devices/:id` | | Baja |
 
 Para el mapa:
@@ -87,6 +88,7 @@ types = ["pokemon_iv", "raid"]
 | `MONGO_URI` | Mongo de los dispositivos (default `mongodb://127.0.0.1:27017/golbat`) |
 | `API_KEY` | API key de la app mobile |
 | `FIREBASE_SERVICE_ACCOUNT` | Ruta al JSON de la service account de Firebase (vacío = dry-run) |
+| `PUBLIC_URL` | URL pública del servicio (ej. `https://kaizenrecord.com/golbat`): las pushes llevan una imagen del mapa (tiles de OSM + sprite) servida desde ahí. Vacío = sin imagen |
 | `LOCATION_MAX_AGE_HOURS` | Ubicación más vieja que esto no notifica (default 6) |
 | `MIN_SECONDS_LEFT` | Pokémon con menos tiempo que esto no notifica (default 60) |
 | `MIN_IV` | Log de consola/Discord: solo IV ≥ este valor (0–100) |

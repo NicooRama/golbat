@@ -5,6 +5,7 @@ import { devicesRouter } from "./devices/routes.js";
 import { DeviceStore } from "./devices/store.js";
 import { ExpiringSet } from "./expiringSet.js";
 import type { GolbatEnvelope, PokemonMessage, RaidMessage } from "./golbat.js";
+import { MapImages } from "./mapImage.js";
 import { mapRouter } from "./mapRoutes.js";
 import { Notifier } from "./notifier.js";
 import { loadPokemonForms, pokemonFullName } from "./pokemonForms.js";
@@ -14,7 +15,8 @@ import { createPushSender } from "./push/push.js";
 const seen = new ExpiringSet();
 const store = new DeviceStore();
 const sender = createPushSender(config.firebaseServiceAccount);
-const notifier = new Notifier(store, sender);
+const mapImages = new MapImages(config.publicUrl);
+const notifier = new Notifier(store, sender, mapImages);
 const spawns = new ActiveSpawns();
 
 const fmtTime = (unix: number): string =>
@@ -114,6 +116,16 @@ router.get("/health", (_req, res) => {
   res.json({ ok: true, tracked: seen.size, devices: store.size, activeSpawns: spawns.size, push: sender.mode, pushesSent: notifier.sent });
 });
 
+// Imagen del mapa de una push: pública (Android la baja sin API key), el uuid no se puede adivinar
+router.get("/push-map/:file", (req, res) => {
+  const jpg = mapImages.get(req.params.file.replace(/\.jpg$/, ""));
+  if (!jpg) {
+    res.sendStatus(404);
+    return;
+  }
+  res.set({ "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=3600" }).send(jpg);
+});
+
 router.use("/devices", devicesRouter(store, notifier, config.apiKey));
 router.use(mapRouter(spawns, config.apiKey));
 
@@ -143,6 +155,7 @@ async function main() {
       console.warn("⚠ Escuchando fuera de localhost sin WEBHOOK_TOKEN: cualquiera puede mandar eventos");
     }
     if (!config.apiKey) console.warn("⚠ API_KEY no definida: la API de dispositivos responde 503");
+    if (!mapImages.enabled) console.warn("⚠ PUBLIC_URL no definida: las pushes salen sin imagen del mapa");
   });
 
   const shutdown = () => {

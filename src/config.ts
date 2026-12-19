@@ -25,6 +25,12 @@ export const config = {
   logPokemonIds: env.POKEMON_IDS ? new Set(env.POKEMON_IDS.split(",").map((s) => Number(s.trim()))) : null,
   discordWebhookUrl: env.DISCORD_WEBHOOK_URL || null,
 
+  /**
+   * URL pública de este servicio (ej. https://kaizenrecord.com/golbat), para las imágenes del mapa
+   * de las pushes. Sin ella las pushes salen sin imagen.
+   */
+  publicUrl: env.PUBLIC_URL ? env.PUBLIC_URL.replace(/\/+$/, "") : null,
+
   /** Mongo donde se guardan los dispositivos. */
   mongoUri: env.MONGO_URI || "mongodb://127.0.0.1:27017/golbat",
   /** API key de la app mobile (header X-Api-Key o Authorization: Bearer). Sin ella, /devices responde 503. */

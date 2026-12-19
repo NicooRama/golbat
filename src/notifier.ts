@@ -4,6 +4,7 @@ import type { DeviceStore } from "./devices/store.js";
 import { ExpiringSet } from "./expiringSet.js";
 import { direction, distanceMeters, inArea } from "./geo.js";
 import type { PokemonMessage } from "./golbat.js";
+import type { MapImages } from "./mapImage.js";
 import { pokemonFullName, pokemonIcon, speciesMatcher } from "./pokemonForms.js";
 import type { PushMessage, PushSender } from "./push/push.js";
 
@@ -112,17 +113,30 @@ export class Notifier {
   constructor(
     private readonly devices: DeviceStore,
     private readonly sender: PushSender,
+    private readonly mapImages: MapImages,
   ) {}
 
   onPokemon(pokemon: MatchablePokemon): void {
     const { disappear_time } = pokemon.message;
     if (disappear_time && disappear_time - Date.now() / 1000 < config.minSecondsLeft) return;
 
-    for (const device of this.devices.all()) {
-      if (!matches(device, pokemon)) continue;
-      if (!this.notified.firstTime(`${device._id}:${pokemon.message.encounter_id}`, disappear_time)) continue;
-      void this.deliver(device, buildPokemonPush(device, pokemon));
-    }
+    const targets = [...this.devices.all()].filter((d) => matches(d, pokemon) && this.notified.firstTime(`${d._id}:${pokemon.message.encounter_id}`, disappear_time));
+    if (!targets.length) return;
+    void this.withMap(pokemon).then((imageUrl) => {
+      for (const device of targets) void this.deliver(device, { ...buildPokemonPush(device, pokemon), imageUrl });
+    });
+  }
+
+  /** URL de la imagen del mapa (una por encuentro, compartida), o undefined si no se pudo generar. */
+  private async withMap({ message: m }: MatchablePokemon): Promise<string | undefined> {
+    const url = await this.mapImages.urlFor({
+      encounterId: m.encounter_id,
+      lat: m.latitude,
+      lon: m.longitude,
+      spriteUrl: pokemonIcon(m.pokemon_id, m.form),
+      expiresAt: m.disappear_time || undefined,
+    });
+    return url ?? undefined;
   }
 
   /**
@@ -130,7 +144,8 @@ export class Notifier {
    * Especie: la primera de los filtros del dispositivo (o su primera forma), o Ponyta de Galar. Requiere ubicación.
    */
   async sendTest(device: Device) {
-    return this.sender.send(buildPokemonPush(device, samplePokemon(device)));
+    const sample = samplePokemon(device);
+    return this.sender.send({ ...buildPokemonPush(device, sample), imageUrl: await this.withMap(sample) });
   }
 
   private async deliver(device: Device, message: PushMessage): Promise<void> {

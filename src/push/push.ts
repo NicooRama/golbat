@@ -13,6 +13,8 @@ export interface PushMessage {
   tag?: string;
   /** Unix s a partir del cual ya no tiene sentido entregarla */
   expiresAt?: number;
+  /** Imagen pública (https) que se muestra en la notificación, ej. el mapa del Pokémon */
+  imageUrl?: string;
 }
 
 export type SendResult = "ok" | "invalid-token" | "error";
@@ -42,8 +44,8 @@ class FcmSender implements PushSender {
     try {
       await this.messaging.send({
         fid: m.token, // envío por FID (el envío por token de registro está deprecado)
-        notification: { title: m.title, body: m.body },
-        data: m.data,
+        notification: { title: m.title, body: m.body, ...(m.imageUrl && { imageUrl: m.imageUrl }) },
+        data: { ...m.data, ...(m.imageUrl && { image: m.imageUrl }) }, // la app la usa con la app abierta
         android: {
           priority: "high",
           ...(ttlSeconds != null && { ttl: ttlSeconds * 1000 }),
@@ -55,7 +57,8 @@ class FcmSender implements PushSender {
             ...(m.expiresAt && { "apns-expiration": String(Math.floor(m.expiresAt)) }),
             ...(m.tag && { "apns-collapse-id": m.tag.slice(0, 64) }),
           },
-          payload: { aps: { sound: "default" } },
+          payload: { aps: { sound: "default", ...(m.imageUrl && { "mutable-content": 1 }) } },
+          ...(m.imageUrl && { fcmOptions: { imageUrl: m.imageUrl } }),
         },
       });
       return "ok";
@@ -72,7 +75,7 @@ class FcmSender implements PushSender {
 class DryRunSender implements PushSender {
   readonly mode = "dry-run";
   async send(m: PushMessage): Promise<SendResult> {
-    console.log(`[push dry-run] ${m.token.slice(0, 12)}… | ${m.title} | ${m.body}`);
+    console.log(`[push dry-run] ${m.token.slice(0, 12)}… | ${m.title} | ${m.body}${m.imageUrl ? ` | ${m.imageUrl}` : ""}`);
     return "ok";
   }
 }

@@ -9,6 +9,8 @@ RUN npm run build && npm prune --omit=dev
 
 # ---- runtime: solo dist + deps de producción ----
 FROM node:22-alpine
+# Fuente para el "© OpenStreetMap" de la imagen del mapa de las pushes
+RUN apk add --no-cache fontconfig font-dejavu
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=4000 \
