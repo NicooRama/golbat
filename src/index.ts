@@ -11,6 +11,7 @@ import { Notifier } from "./notifier.js";
 import { loadPokemonForms, pokemonFullName } from "./pokemonForms.js";
 import { loadPokemonNames, pokemonName } from "./pokemonNames.js";
 import { createPushSender } from "./push/push.js";
+import { WebhookSamples } from "./webhookSamples.js";
 
 const seen = new ExpiringSet();
 const store = new DeviceStore();
@@ -18,6 +19,7 @@ const sender = createPushSender(config.firebaseServiceAccount);
 const mapImages = new MapImages(config.publicUrl);
 const notifier = new Notifier(store, sender, mapImages);
 const spawns = new ActiveSpawns();
+const samples = new WebhookSamples(config.webhookSamplesPerDay, config.timeZone);
 
 const fmtTime = (unix: number): string =>
   unix ? new Date(unix * 1000).toLocaleTimeString("es-AR", { timeZone: config.timeZone, hour12: false }) : "?";
@@ -103,7 +105,9 @@ router.post("/", checkWebhookToken, express.json({ limit: "10mb" }), (req, res) 
 
   // El body viene de afuera: los tipos describen lo que Golbat manda, no lo garantizan
   for (const event of req.body as unknown[]) {
-    if (typeof event !== "object" || event === null || !("message" in event) || !event.message) continue;
+    if (typeof event !== "object" || event === null) continue;
+    samples.maybeSave(event); // ejemplos crudos, antes de cualquier filtro
+    if (!("message" in event) || !event.message) continue;
     try {
       handleEvent(event as GolbatEnvelope);
     } catch (err) {
@@ -145,6 +149,7 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
 async function main() {
   await store.connect(config.mongoUri);
   console.log(`Mongo conectado: ${store.size} dispositivo(s)`);
+  await samples.connect(store.db);
   void loadPokemonNames();
   void loadPokemonForms();
 

@@ -41,4 +41,6 @@ export const config = {
   locationMaxAgeHours: numberOr(env.LOCATION_MAX_AGE_HOURS, 6),
   /** No notificar Pokémon a los que les quedan menos de estos segundos. */
   minSecondsLeft: numberOr(env.MIN_SECONDS_LEFT, 60),
+  /** Eventos de ejemplo por tipo y por día que se guardan en Mongo (webhook_samples). 0 = desactivado. */
+  webhookSamplesPerDay: numberOr(env.WEBHOOK_SAMPLES_PER_DAY, 100),
 };

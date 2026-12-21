@@ -1,4 +1,4 @@
-import { MongoClient, type Collection } from "mongodb";
+import { MongoClient, type Collection, type Db } from "mongodb";
 import {
   DEFAULT_FILTERS,
   type Device,
@@ -26,6 +26,11 @@ export class DeviceStore {
     this.collection = this.client.db().collection<Device>("devices");
     await this.collection.createIndex({ userId: 1 });
     for (const device of await this.collection.find().toArray()) this.cache.set(device._id, device);
+  }
+
+  /** La base conectada, para que otros módulos usen la misma conexión. */
+  get db(): Db {
+    return this.client.db();
   }
 
   async close(): Promise<void> {

@@ -91,6 +91,7 @@ types = ["pokemon_iv", "raid"]
 | `PUBLIC_URL` | URL pública del servicio (ej. `https://kaizenrecord.com/golbat`): las pushes llevan una imagen del mapa (tiles de OSM + sprite) servida desde ahí. Vacío = sin imagen |
 | `LOCATION_MAX_AGE_HOURS` | Ubicación más vieja que esto no notifica (default 6) |
 | `MIN_SECONDS_LEFT` | Pokémon con menos tiempo que esto no notifica (default 60) |
+| `WEBHOOK_SAMPLES_PER_DAY` | Eventos crudos de ejemplo que se guardan en Mongo (`webhook_samples`) por tipo y por día (default 100, `0` = no guardar). Se borran solas a los 10 días |
 | `MIN_IV` | Log de consola/Discord: solo IV ≥ este valor (0–100) |
 | `POKEMON_IDS` | Log de consola/Discord: lista de ids separados por coma, ej. `1,4,7,147` |
 | `DISCORD_WEBHOOK_URL` | Si está, reenvía cada notificación a Discord |
