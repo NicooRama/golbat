@@ -30,7 +30,7 @@ una vez (UUID, 8–64 caracteres `[A-Za-z0-9_-]`) y lo guarda localmente.
 |---|---|---|---|
 | `PUT` | `/golbat/devices/:id` | `{ platform: "android"\|"ios", pushToken?: string\|null }` | Alta/actualización. Llamarlo al abrir la app y cuando FCM rota el token |
 | `GET` | `/golbat/devices/:id` | | Dispositivo con filtros y ubicación |
-| `PATCH` | `/golbat/devices/:id/filters` | `{ enabled?, minIv?, boxKm?, areaShape?, pokemonIds?, pokemonForms? }` | Cambia filtros (merge) |
+| `PATCH` | `/golbat/devices/:id/filters` | `{ enabled?, ivEnabled?, minIv?, pvpLeagues?, boxKm?, areaShape?, pokemonIds?, pokemonForms? }` | Cambia filtros (merge) |
 | `PUT` | `/golbat/devices/:id/location` | `{ lat, lon, accuracy? }` | Ubicación actual |
 | `POST` | `/golbat/devices/:id/test` | | Push de prueba igual a una real (Pokémon inventado cerca, con imagen del mapa) |
 | `DELETE` | `/golbat/devices/:id` | | Baja |
@@ -39,13 +39,18 @@ Para el mapa:
 
 | Método | Ruta | |
 |---|---|---|
-| `GET` | `/golbat/pokemon?minLat&maxLat&minLon&maxLon[&minIv][&pokemonIds=1,4,7][&pokemonForms=744:2737]` | Pokémon activos en la zona (máx. 0.5° de lado, 1000 resultados, ordenados por IV) |
+| `GET` | `/golbat/pokemon?minLat&maxLat&minLon&maxLon[&minIv][&pvpLeagues=great,ultra][&pokemonIds=1,4,7][&pokemonForms=744:2737]` | Pokémon activos en la zona (máx. 0.5° de lado, 1000 resultados, ordenados por IV). Con `minIv` y/o `pvpLeagues`: los que cumplen alguno; cada uno trae `pvp: [{ league, rank, pokemonId, form, name, cp, level, percentage }]` (top 3 por liga) |
 | `GET` | `/golbat/pokemon-names` | `[{ id, name }]` para el selector de especies |
 | `GET` | `/golbat/pokemon-forms` | `[{ id, form, name }]` formas elegibles en el selector (regionales, Rockruff Crepúsculo, Unown...) |
 
 Filtros por defecto: `{ enabled: true, minIv: 100, boxKm: 2, areaShape: "square", pokemonIds: null }` → Pokémon 100% dentro de un
 cuadrado de 2 km de lado centrado en la última ubicación. `minIv: 0` también avisa los que no tienen IV;
-`pokemonIds: null` = todas las especies; `pokemonForms: ["744:2737"]` suma formas puntuales (ej. Rockruff Crepúsculo; sin `pokemonIds` filtra solo esas). `areaShape: "circle"` usa un círculo de `boxKm` de diámetro.
+`pokemonIds: null` = todas las especies;
+
+**Tipos de encuentro** (avisa si cumple cualquiera de los activados): `ivEnabled` (default `true`) = IV ≥ `minIv`;
+`pvpLeagues: ["great", "ultra", "little"]` (default `[]`) = rank ≤ 3 de PvP en esas ligas (contando evoluciones: un
+Machop puede ser top de Machamp). Los rankings los calcula Golbat: necesita `[pvp] enabled = true` en su config.
+ `pokemonForms: ["744:2737"]` suma formas puntuales (ej. Rockruff Crepúsculo; sin `pokemonIds` filtra solo esas). `areaShape: "circle"` usa un círculo de `boxKm` de diámetro.
 
 No se notifica si la ubicación tiene más de `LOCATION_MAX_AGE_HOURS` (6 h), si al Pokémon le quedan menos
 de `MIN_SECONDS_LEFT` (60 s), ni dos veces el mismo encuentro al mismo dispositivo.

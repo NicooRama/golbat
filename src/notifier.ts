@@ -1,11 +1,12 @@
 import { config } from "./config.js";
-import type { Device } from "./devices/types.js";
+import type { Device, PokemonFilters } from "./devices/types.js";
 import type { DeviceStore } from "./devices/store.js";
 import { ExpiringSet } from "./expiringSet.js";
 import { direction, distanceMeters, inArea } from "./geo.js";
 import type { PokemonMessage } from "./golbat.js";
 import type { MapImages } from "./mapImage.js";
 import { pokemonFullName, pokemonIcon, speciesMatcher } from "./pokemonForms.js";
+import { matchesEncounterTypes, pvpLabel, type EncounterTypes, type PvpRank } from "./pvp.js";
 import type { PushMessage, PushSender } from "./push/push.js";
 
 const fmtClock = (unix: number) =>
@@ -22,20 +23,31 @@ export interface MatchablePokemon {
   message: PokemonMessage;
   /** IV en %, null si todavía no se escaneó */
   iv: number | null;
+  /** Mejores ranks PvP (top 3) por liga */
+  pvp: PvpRank[];
 }
 
+/** Los tipos de encuentro que pidió el dispositivo (los viejos no tienen ivEnabled/pvpLeagues). */
+export const encounterTypesOf = (f: PokemonFilters): EncounterTypes => ({
+  minIv: f.ivEnabled === false ? null : f.minIv,
+  pvpLeagues: f.pvpLeagues ?? [],
+});
+
+/** Los ranks PvP de las ligas que eligió el dispositivo. */
+const pvpFor = (f: PokemonFilters, pvp: PvpRank[]) => pvp.filter((p) => f.pvpLeagues?.includes(p.league));
+
 /** ¿Este Pokémon le interesa a este dispositivo? (filtros + ubicación). No mira el dedupe. */
-export function matches(device: Device, { message: m, iv }: MatchablePokemon, nowMs = Date.now()): boolean {
+export function matches(device: Device, { message: m, iv, pvp }: MatchablePokemon, nowMs = Date.now()): boolean {
   const { filters, location } = device;
   if (!device.push || !filters.enabled || !location) return false;
   if (nowMs - location.updatedAt.getTime() > config.locationMaxAgeHours * 3_600_000) return false;
 
-  if (iv == null ? filters.minIv > 0 : iv < filters.minIv) return false;
+  if (!matchesEncounterTypes(iv, pvp, encounterTypesOf(filters))) return false;
   if (!speciesMatcher(filters.pokemonIds, filters.pokemonForms)(m.pokemon_id, m.form)) return false;
   return inArea(location, { lat: m.latitude, lon: m.longitude }, filters.boxKm, filters.areaShape);
 }
 
-export function buildPokemonPush(device: Device, { message: m, iv }: MatchablePokemon): PushMessage {
+export function buildPokemonPush(device: Device, { message: m, iv, pvp }: MatchablePokemon): PushMessage {
   const here = device.location!;
   const spot = { lat: m.latitude, lon: m.longitude };
   const meters = distanceMeters(here, spot);
@@ -50,7 +62,9 @@ export function buildPokemonPush(device: Device, { message: m, iv }: MatchablePo
     const minutes = Math.max(0, Math.round((m.disappear_time - Date.now() / 1000) / 60));
     until = ` · se va ${fmtClock(m.disappear_time)}${m.disappear_time_verified ? "" : "~"} (${minutes} min)`;
   }
-  const body = `${fmtDistance(meters)} al ${direction(here, spot)}${until}`;
+  const ranks = pvpFor(device.filters, pvp);
+  const pvpText = ranks.length ? `🏆 ${ranks.map((p) => pvpLabel(p, m.pokemon_id)).join(", ")} · ` : "";
+  const body = `${pvpText}${fmtDistance(meters)} al ${direction(here, spot)}${until}`;
 
   return {
     token: device.push!.token,
@@ -72,6 +86,7 @@ export function buildPokemonPush(device: Device, { message: m, iv }: MatchablePo
       level: m.pokemon_level != null ? String(m.pokemon_level) : "",
       disappearTime: String(m.disappear_time || ""),
       disappearTimeVerified: String(Boolean(m.disappear_time_verified)),
+      pvp: JSON.stringify(pvp), // todas las ligas: la app filtra las que muestra
     },
   };
 }
@@ -101,7 +116,12 @@ function samplePokemon(device: Device): MatchablePokemon {
     cp: 1234,
     pokemon_level: 30,
   } as PokemonMessage;
-  return { message, iv: 100 };
+  // Si tiene PvP activado, la prueba también muestra un rank
+  const league = device.filters.pvpLeagues?.[0];
+  const pvp: PvpRank[] = league
+    ? [{ league, rank: 1, pokemonId, form, name: pokemonFullName(pokemonId, form), cp: 1498, level: 25.5, percentage: 100 }]
+    : [];
+  return { message, iv: 100, pvp };
 }
 
 /** Cruza cada Pokémon contra los dispositivos y manda las pushes que correspondan. */

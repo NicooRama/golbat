@@ -1,4 +1,5 @@
 import type { PokemonMessage } from "./golbat.js";
+import { matchesEncounterTypes, type EncounterTypes, type PvpRank } from "./pvp.js";
 
 /** Lo que el mapa de la app necesita de cada Pokémon (versión compacta del mensaje de Golbat). */
 export interface Spawn {
@@ -19,6 +20,8 @@ export interface Spawn {
   disappearTime: number;
   disappearTimeVerified: boolean;
   seenType: string | null;
+  /** Mejores ranks PvP (top 3) por liga; vacío si no rankea */
+  pvp: PvpRank[];
 }
 
 export interface BoundsQuery {
@@ -43,7 +46,7 @@ export class ActiveSpawns {
     setInterval(() => this.purge(), 30_000).unref();
   }
 
-  upsert(m: PokemonMessage, iv: number | null): void {
+  upsert(m: PokemonMessage, iv: number | null, pvp: PvpRank[]): void {
     const now = Date.now() / 1000;
     const expiresAt = m.disappear_time || now + UNKNOWN_TTL_S;
     if (expiresAt <= now) return;
@@ -65,14 +68,18 @@ export class ActiveSpawns {
         disappearTime: m.disappear_time || 0,
         disappearTimeVerified: Boolean(m.disappear_time_verified),
         seenType: m.seen_type ?? null,
+        pvp,
       },
     });
   }
 
-  /** Spawns dentro del rectángulo, ordenados por IV (los sin IV al final), hasta `limit`. */
+  /**
+   * Spawns dentro del rectángulo, ordenados por IV (los sin IV al final), hasta `limit`.
+   * `types`: IV alto y/o PvP, como en las notificaciones; sin él, todos.
+   */
   query(
     bounds: BoundsQuery,
-    filter: { minIv?: number; species?: (pokemonId: number, form: number) => boolean },
+    filter: { types?: EncounterTypes; species?: (pokemonId: number, form: number) => boolean },
     limit: number,
   ): Spawn[] {
     const now = Date.now() / 1000;
@@ -81,7 +88,7 @@ export class ActiveSpawns {
       if (expiresAt <= now) continue;
       if (spawn.lat < bounds.minLat || spawn.lat > bounds.maxLat) continue;
       if (spawn.lon < bounds.minLon || spawn.lon > bounds.maxLon) continue;
-      if (filter.minIv != null && filter.minIv > 0 && (spawn.iv == null || spawn.iv < filter.minIv)) continue;
+      if (filter.types && !matchesEncounterTypes(spawn.iv, spawn.pvp, filter.types)) continue;
       if (filter.species && !filter.species(spawn.pokemonId, spawn.form)) continue;
       result.push(spawn);
     }

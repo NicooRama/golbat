@@ -31,8 +31,12 @@ export type Platform = z.infer<typeof platformSchema>;
 export const pokemonFiltersSchema = z.object({
   /** Apagar todas las notificaciones sin borrar el dispositivo */
   enabled: z.boolean(),
+  /** Avisar por IV alto (según `minIv`). Falta = true (dispositivos viejos) */
+  ivEnabled: z.boolean().optional(),
   /** IV mínimo 0–100. Con 0 también avisa los que todavía no tienen IV. */
   minIv: z.number().int().min(0).max(100),
+  /** Avisar también los que son top 3 de PvP en estas ligas (aunque no cumplan el IV). Falta/vacío = no */
+  pvpLeagues: z.array(z.enum(["great", "ultra", "little"])).max(3).nullable().optional(),
   /** Tamaño del área centrada en la ubicación del dispositivo, en km: lado del cuadrado o diámetro del círculo */
   boxKm: z.number().min(0.1).max(50),
   /** Forma del área. Los dispositivos viejos no lo tienen: falta = "square" */
@@ -46,7 +50,9 @@ export type PokemonFilters = z.infer<typeof pokemonFiltersSchema>;
 
 export const DEFAULT_FILTERS: PokemonFilters = {
   enabled: true,
+  ivEnabled: true,
   minIv: 100,
+  pvpLeagues: [],
   boxKm: 2,
   areaShape: "square",
   pokemonIds: null,

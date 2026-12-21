@@ -11,6 +11,7 @@ import { Notifier } from "./notifier.js";
 import { loadPokemonForms, pokemonFullName } from "./pokemonForms.js";
 import { loadPokemonNames, pokemonName } from "./pokemonNames.js";
 import { createPushSender } from "./push/push.js";
+import { topPvpRanks } from "./pvp.js";
 import { WebhookSamples } from "./webhookSamples.js";
 
 const seen = new ExpiringSet();
@@ -48,11 +49,12 @@ function ivPercent(m: PokemonMessage): number | null {
 
 function handlePokemon(m: PokemonMessage): void {
   const iv = ivPercent(m);
-  spawns.upsert(m, iv); // el mapa siempre muestra el último estado del encuentro
+  const pvp = topPvpRanks(m);
+  spawns.upsert(m, iv, pvp); // el mapa siempre muestra el último estado del encuentro
   // Golbat manda el mismo encounter primero sin IV y después con IV (y otra vez si cambia de especie, ej. Ditto)
   if (!seen.firstTime(`pokemon:${m.encounter_id}:${m.pokemon_id}:${iv == null ? "noiv" : "iv"}`, m.disappear_time)) return;
 
-  notifier.onPokemon({ message: m, iv }); // pushes: cada dispositivo con sus filtros
+  notifier.onPokemon({ message: m, iv, pvp }); // pushes: cada dispositivo con sus filtros
 
   // Log de consola / Discord: filtros globales del .env
   if (config.logPokemonIds && !config.logPokemonIds.has(m.pokemon_id)) return;
