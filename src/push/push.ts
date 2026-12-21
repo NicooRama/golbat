@@ -15,6 +15,8 @@ export interface PushMessage {
   expiresAt?: number;
   /** Imagen pública (https) que se muestra en la notificación, ej. el mapa del Pokémon */
   imageUrl?: string;
+  /** Canal de Android (cada uno con su sonido, que el usuario elige en los ajustes del sistema) */
+  channelId: AndroidChannelId;
 }
 
 export type SendResult = "ok" | "invalid-token" | "error";
@@ -24,8 +26,12 @@ export interface PushSender {
   send(message: PushMessage): Promise<SendResult>;
 }
 
-/** Canal de Android que la app tiene que crear (si no existe, Android usa el canal por defecto). */
-export const ANDROID_CHANNEL_ID = "spawns";
+/**
+ * Canales de Android que crea la app, uno por tipo de encuentro. Si el canal no existe (app vieja),
+ * FCM usa el canal por defecto del manifest de la app.
+ */
+export const ANDROID_CHANNELS = { iv: "spawns_iv", pvp: "spawns_pvp" } as const;
+export type AndroidChannelId = (typeof ANDROID_CHANNELS)[keyof typeof ANDROID_CHANNELS];
 
 // Errores de FCM que significan "este token no sirve más": hay que dejar de usarlo
 const INVALID_TOKEN_CODES = new Set([
@@ -49,7 +55,7 @@ class FcmSender implements PushSender {
         android: {
           priority: "high",
           ...(ttlSeconds != null && { ttl: ttlSeconds * 1000 }),
-          notification: { channelId: ANDROID_CHANNEL_ID, ...(m.tag && { tag: m.tag }) },
+          notification: { channelId: m.channelId, ...(m.tag && { tag: m.tag }) },
         },
         apns: {
           headers: {

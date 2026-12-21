@@ -61,7 +61,9 @@ de `MIN_SECONDS_LEFT` (60 s), ni dos veces el mismo encuentro al mismo dispositi
   (`~` si la hora es estimada).
 - **data** (strings): `type=pokemon`, `encounterId`, `pokemonId`, `form`, `lat`, `lon`, `iv`, `cp`,
   `level`, `disappearTime` (unix s), `disappearTimeVerified`.
-- Android: canal `spawns` (la app lo crea), prioridad alta, expira al despawn, `tag` por encuentro.
+- Android: canal `spawns_iv` o `spawns_pvp` según por qué se avisa (si cumple los dos, `spawns_iv`), para que
+  cada tipo tenga su sonido. La app crea los canales; `data.channel` lo repite para mostrarla igual con la app abierta.
+  Prioridad alta, expira al despawn, `tag` por encuentro.
 
 Sin `FIREBASE_SERVICE_ACCOUNT` funciona en **dry-run**: las pushes se muestran en consola.
 

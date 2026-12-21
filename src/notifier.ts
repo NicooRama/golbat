@@ -6,8 +6,8 @@ import { direction, distanceMeters, inArea } from "./geo.js";
 import type { PokemonMessage } from "./golbat.js";
 import type { MapImages } from "./mapImage.js";
 import { pokemonFullName, pokemonIcon, speciesMatcher } from "./pokemonForms.js";
-import { matchesEncounterTypes, pvpLabel, type EncounterTypes, type PvpRank } from "./pvp.js";
-import type { PushMessage, PushSender } from "./push/push.js";
+import { matchesEncounterTypes, matchesIv, pvpLabel, type EncounterTypes, type PvpRank } from "./pvp.js";
+import { ANDROID_CHANNELS, type PushMessage, type PushSender } from "./push/push.js";
 
 const fmtClock = (unix: number) =>
   new Date(unix * 1000).toLocaleTimeString("es-AR", {
@@ -62,6 +62,8 @@ export function buildPokemonPush(device: Device, { message: m, iv, pvp }: Matcha
     const minutes = Math.max(0, Math.round((m.disappear_time - Date.now() / 1000) / 60));
     until = ` · se va ${fmtClock(m.disappear_time)}${m.disappear_time_verified ? "" : "~"} (${minutes} min)`;
   }
+  // Un sonido por tipo de encuentro (canal de Android); si cumple los dos, suena como IV alto
+  const channelId = matchesIv(iv, encounterTypesOf(device.filters)) ? ANDROID_CHANNELS.iv : ANDROID_CHANNELS.pvp;
   const ranks = pvpFor(device.filters, pvp);
   const pvpText = ranks.length ? `🏆 ${ranks.map((p) => pvpLabel(p, m.pokemon_id)).join(", ")} · ` : "";
   const body = `${pvpText}${fmtDistance(meters)} al ${direction(here, spot)}${until}`;
@@ -71,6 +73,7 @@ export function buildPokemonPush(device: Device, { message: m, iv, pvp }: Matcha
     title,
     body,
     tag: `pokemon:${m.encounter_id}`,
+    channelId,
     ...(m.disappear_time && { expiresAt: m.disappear_time }),
     data: {
       type: "pokemon",
@@ -87,6 +90,7 @@ export function buildPokemonPush(device: Device, { message: m, iv, pvp }: Matcha
       disappearTime: String(m.disappear_time || ""),
       disappearTimeVerified: String(Boolean(m.disappear_time_verified)),
       pvp: JSON.stringify(pvp), // todas las ligas: la app filtra las que muestra
+      channel: channelId, // para mostrarla en el mismo canal con la app abierta
     },
   };
 }

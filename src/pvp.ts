@@ -55,10 +55,14 @@ export interface EncounterTypes {
   pvpLeagues: readonly PvpLeague[];
 }
 
-/** ¿Cumple alguno de los tipos de encuentro? Con 0% también entran los que no tienen IV. */
+/** ¿Cumple el tipo "IV alto"? Con 0% también entran los que no tienen IV. */
+export function matchesIv(iv: number | null, types: EncounterTypes): boolean {
+  return types.minIv != null && (iv == null ? types.minIv === 0 : iv >= types.minIv);
+}
+
+/** ¿Cumple alguno de los tipos de encuentro? */
 export function matchesEncounterTypes(iv: number | null, pvp: readonly PvpRank[], types: EncounterTypes): boolean {
-  if (types.minIv != null && (iv == null ? types.minIv === 0 : iv >= types.minIv)) return true;
-  return pvp.some((p) => types.pvpLeagues.includes(p.league));
+  return matchesIv(iv, types) || pvp.some((p) => types.pvpLeagues.includes(p.league));
 }
 
 /** "Súper #1 Machamp" (sin la especie si es la misma que la salvaje). */
