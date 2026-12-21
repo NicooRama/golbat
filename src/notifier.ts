@@ -53,7 +53,9 @@ export function buildPokemonPush(device: Device, { message: m, iv, pvp }: Matcha
   const meters = distanceMeters(here, spot);
 
   const name = pokemonFullName(m.pokemon_id, m.form);
-  const title = [name, iv != null ? `${iv}%` : null, m.cp != null ? `PC ${m.cp}` : null]
+  // Género de Niantic: 1 macho, 2 hembra, 3 sin género (en el título solo ♂/♀)
+  const gender = m.gender === 1 ? " ♂" : m.gender === 2 ? " ♀" : "";
+  const title = [name + gender, iv != null ? `${iv}%` : null, m.cp != null ? `PC ${m.cp}` : null]
     .filter(Boolean)
     .join(" · ");
 
@@ -87,6 +89,7 @@ export function buildPokemonPush(device: Device, { message: m, iv, pvp }: Matcha
       iv: iv != null ? String(iv) : "",
       cp: m.cp != null ? String(m.cp) : "",
       level: m.pokemon_level != null ? String(m.pokemon_level) : "",
+      gender: m.gender != null ? String(m.gender) : "",
       disappearTime: String(m.disappear_time || ""),
       disappearTimeVerified: String(Boolean(m.disappear_time_verified)),
       pvp: JSON.stringify(pvp), // todas las ligas: la app filtra las que muestra
@@ -119,6 +122,7 @@ function samplePokemon(device: Device): MatchablePokemon {
     individual_stamina: 15,
     cp: 1234,
     pokemon_level: 30,
+    gender: 2,
   } as PokemonMessage;
   // Si tiene PvP activado, la prueba también muestra un rank
   const league = device.filters.pvpLeagues?.[0];
