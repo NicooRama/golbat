@@ -37,8 +37,17 @@ export const pokemonFiltersSchema = z.object({
   minIv: z.number().int().min(0).max(100),
   /** Avisar también los que son top 3 de PvP en estas ligas (aunque no cumplan el IV). Falta/vacío = no */
   pvpLeagues: z.array(z.enum(["great", "ultra", "little"])).max(3).nullable().optional(),
-  /** Tamaño del área centrada en la ubicación del dispositivo, en km: lado del cuadrado o diámetro del círculo */
+  /** Avisar también los de estos tamaños (aunque no cumplan IV ni PvP). Falta/vacío = no */
+  sizes: z.array(z.enum(["xxs", "xxl"])).max(2).nullable().optional(),
+  /**
+   * Área de los avisos por IV alto, centrada en la ubicación del dispositivo, en km: lado del cuadrado o
+   * diámetro del círculo. También es el área de PvP / tamaño cuando esos no tienen la suya.
+   */
   boxKm: z.number().min(0.1).max(50),
+  /** Área de los avisos por PvP, en km. Falta/null = `boxKm` */
+  pvpBoxKm: z.number().min(0.1).max(50).nullable().optional(),
+  /** Área de los avisos por tamaño XXS/XXL, en km. Falta/null = `boxKm` */
+  sizeBoxKm: z.number().min(0.1).max(50).nullable().optional(),
   /** Forma del área. Los dispositivos viejos no lo tienen: falta = "square" */
   areaShape: z.enum(["square", "circle"]).optional(),
   /** Solo estas especies (n° de Pokédex). null = todas */
@@ -53,7 +62,10 @@ export const DEFAULT_FILTERS: PokemonFilters = {
   ivEnabled: true,
   minIv: 100,
   pvpLeagues: [],
+  sizes: [],
   boxKm: 2,
+  pvpBoxKm: null,
+  sizeBoxKm: null,
   areaShape: "square",
   pokemonIds: null,
   pokemonForms: null,

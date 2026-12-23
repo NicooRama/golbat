@@ -30,7 +30,7 @@ una vez (UUID, 8–64 caracteres `[A-Za-z0-9_-]`) y lo guarda localmente.
 |---|---|---|---|
 | `PUT` | `/golbat/devices/:id` | `{ platform: "android"\|"ios", pushToken?: string\|null }` | Alta/actualización. Llamarlo al abrir la app y cuando FCM rota el token |
 | `GET` | `/golbat/devices/:id` | | Dispositivo con filtros y ubicación |
-| `PATCH` | `/golbat/devices/:id/filters` | `{ enabled?, ivEnabled?, minIv?, pvpLeagues?, boxKm?, areaShape?, pokemonIds?, pokemonForms? }` | Cambia filtros (merge) |
+| `PATCH` | `/golbat/devices/:id/filters` | `{ enabled?, ivEnabled?, minIv?, pvpLeagues?, sizes?, boxKm?, pvpBoxKm?, sizeBoxKm?, areaShape?, pokemonIds?, pokemonForms? }` | Cambia filtros (merge) |
 | `PUT` | `/golbat/devices/:id/location` | `{ lat, lon, accuracy? }` | Ubicación actual |
 | `POST` | `/golbat/devices/:id/test` | | Push de prueba igual a una real (Pokémon inventado cerca, con imagen del mapa) |
 | `DELETE` | `/golbat/devices/:id` | | Baja |
@@ -39,7 +39,7 @@ Para el mapa:
 
 | Método | Ruta | |
 |---|---|---|
-| `GET` | `/golbat/pokemon?minLat&maxLat&minLon&maxLon[&minIv][&pvpLeagues=great,ultra][&pokemonIds=1,4,7][&pokemonForms=744:2737]` | Pokémon activos en la zona (máx. 0.5° de lado, 1000 resultados, ordenados por IV). Con `minIv` y/o `pvpLeagues`: los que cumplen alguno; cada uno trae `pvp: [{ league, rank, pokemonId, form, name, cp, level, percentage }]` (top 3 por liga) |
+| `GET` | `/golbat/pokemon?minLat&maxLat&minLon&maxLon[&minIv][&pvpLeagues=great,ultra][&sizes=xxs,xxl][&pokemonIds=1,4,7][&pokemonForms=744:2737]` | Pokémon activos en la zona (máx. 0.5° de lado, 1000 resultados, ordenados por IV). Con `minIv`, `pvpLeagues` y/o `sizes`: los que cumplen alguno; cada uno trae `size` (1 XXS … 5 XXL) y `pvp: [{ league, rank, pokemonId, form, name, cp, level, percentage }]` (top 3 por liga) |
 | `GET` | `/golbat/pokemon-names` | `[{ id, name }]` para el selector de especies |
 | `GET` | `/golbat/pokemon-forms` | `[{ id, form, name }]` formas elegibles en el selector (regionales, Rockruff Crepúsculo, Unown...) |
 
@@ -50,6 +50,10 @@ cuadrado de 2 km de lado centrado en la última ubicación. `minIv: 0` también 
 **Tipos de encuentro** (avisa si cumple cualquiera de los activados): `ivEnabled` (default `true`) = IV ≥ `minIv`;
 `pvpLeagues: ["great", "ultra", "little"]` (default `[]`) = rank ≤ 3 de PvP en esas ligas (contando evoluciones: un
 Machop puede ser top de Machamp). Los rankings los calcula Golbat: necesita `[pvp] enabled = true` en su config.
+`sizes: ["xxs", "xxl"]` (default `[]`) = Pokémon XXS / XXL.
+
+**Área por tipo**: `boxKm` es el área de IV alto; `pvpBoxKm` y `sizeBoxKm` las de PvP y tamaño (`null`/sin
+definir = usan `boxKm`). Cada tipo cuenta solo si el Pokémon cae dentro de su área (`areaShape` es la misma para todas).
  `pokemonForms: ["744:2737"]` suma formas puntuales (ej. Rockruff Crepúsculo; sin `pokemonIds` filtra solo esas). `areaShape: "circle"` usa un círculo de `boxKm` de diámetro.
 
 No se notifica si la ubicación tiene más de `LOCATION_MAX_AGE_HOURS` (6 h), si al Pokémon le quedan menos
@@ -57,11 +61,11 @@ de `MIN_SECONDS_LEFT` (60 s), ni dos veces el mismo encuentro al mismo dispositi
 
 ### La push
 
-- **notification**: título `Dragonite · 100% · PC 3792`, cuerpo `620 m al NE · se va 17:36 (15 min)`
+- **notification**: título `Dragonite · 100% · PC 3792` (con `XXS`/`XXL` después del nombre si corresponde), cuerpo `620 m al NE · se va 17:36 (15 min)`
   (`~` si la hora es estimada).
 - **data** (strings): `type=pokemon`, `encounterId`, `pokemonId`, `form`, `lat`, `lon`, `iv`, `cp`,
-  `level`, `disappearTime` (unix s), `disappearTimeVerified`.
-- Android: canal `spawns_iv` o `spawns_pvp` según por qué se avisa (si cumple los dos, `spawns_iv`), para que
+  `level`, `gender`, `size` (1 XXS … 5 XXL), `disappearTime` (unix s), `disappearTimeVerified`, `pvp`, `channel`.
+- Android: canal `spawns_iv`, `spawns_pvp` o `spawns_size` según por qué se avisa (si cumple varios dentro de sus áreas: IV > PvP > tamaño), para que
   cada tipo tenga su sonido. La app crea los canales; `data.channel` lo repite para mostrarla igual con la app abierta.
   Prioridad alta, expira al despawn, `tag` por encuentro.
 

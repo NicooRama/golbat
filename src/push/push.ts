@@ -30,7 +30,7 @@ export interface PushSender {
  * Canales de Android que crea la app, uno por tipo de encuentro. Si el canal no existe (app vieja),
  * FCM usa el canal por defecto del manifest de la app.
  */
-export const ANDROID_CHANNELS = { iv: "spawns_iv", pvp: "spawns_pvp" } as const;
+export const ANDROID_CHANNELS = { iv: "spawns_iv", pvp: "spawns_pvp", size: "spawns_size" } as const;
 export type AndroidChannelId = (typeof ANDROID_CHANNELS)[keyof typeof ANDROID_CHANNELS];
 
 // Errores de FCM que significan "este token no sirve más": hay que dejar de usarlo

@@ -20,6 +20,8 @@ export interface Spawn {
   disappearTime: number;
   disappearTimeVerified: boolean;
   seenType: string | null;
+  /** Tamaño: 1 XXS, 2 XS, 3 normal, 4 XL, 5 XXL; null si no se conoce */
+  size: number | null;
   /** Mejores ranks PvP (top 3) por liga; vacío si no rankea */
   pvp: PvpRank[];
 }
@@ -68,6 +70,7 @@ export class ActiveSpawns {
         disappearTime: m.disappear_time || 0,
         disappearTimeVerified: Boolean(m.disappear_time_verified),
         seenType: m.seen_type ?? null,
+        size: m.size ?? null,
         pvp,
       },
     });
@@ -75,7 +78,7 @@ export class ActiveSpawns {
 
   /**
    * Spawns dentro del rectángulo, ordenados por IV (los sin IV al final), hasta `limit`.
-   * `types`: IV alto y/o PvP, como en las notificaciones; sin él, todos.
+   * `types`: IV alto, PvP y/o tamaño XXS/XXL, como en las notificaciones; sin él, todos.
    */
   query(
     bounds: BoundsQuery,
@@ -88,7 +91,7 @@ export class ActiveSpawns {
       if (expiresAt <= now) continue;
       if (spawn.lat < bounds.minLat || spawn.lat > bounds.maxLat) continue;
       if (spawn.lon < bounds.minLon || spawn.lon > bounds.maxLon) continue;
-      if (filter.types && !matchesEncounterTypes(spawn.iv, spawn.pvp, filter.types)) continue;
+      if (filter.types && !matchesEncounterTypes(spawn.iv, spawn.pvp, spawn.size, filter.types)) continue;
       if (filter.species && !filter.species(spawn.pokemonId, spawn.form)) continue;
       result.push(spawn);
     }

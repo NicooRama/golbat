@@ -49,10 +49,19 @@ export function topPvpRanks(m: PokemonMessage): PvpRank[] {
   return result.sort((a, b) => a.rank - b.rank);
 }
 
-/** Qué tipos de encuentro busca alguien: IV alto (minIv; null = apagado) y/o PvP en ciertas ligas. */
+/** Tamaños extremos que se pueden pedir. Golbat manda `size` con el enum de Niantic: 1 XXS … 5 XXL. */
+export const POKEMON_SIZES = ["xxs", "xxl"] as const;
+export type PokemonSize = (typeof POKEMON_SIZES)[number];
+const SIZE_BY_ID: Partial<Record<number, PokemonSize>> = { 1: "xxs", 5: "xxl" };
+
+/** "xxs" / "xxl", o null si es de otro tamaño o no se conoce. */
+export const extremeSize = (size: number | null | undefined): PokemonSize | null => (size != null && SIZE_BY_ID[size]) || null;
+
+/** Qué tipos de encuentro busca alguien: IV alto (minIv; null = apagado), PvP en ciertas ligas y/o tamaños XXS/XXL. */
 export interface EncounterTypes {
   minIv: number | null;
   pvpLeagues: readonly PvpLeague[];
+  sizes: readonly PokemonSize[];
 }
 
 /** ¿Cumple el tipo "IV alto"? Con 0% también entran los que no tienen IV. */
@@ -60,9 +69,25 @@ export function matchesIv(iv: number | null, types: EncounterTypes): boolean {
   return types.minIv != null && (iv == null ? types.minIv === 0 : iv >= types.minIv);
 }
 
+/** ¿Cumple el tipo "PvP"? (top 3 en alguna de las ligas pedidas) */
+export function matchesPvp(pvp: readonly PvpRank[], types: EncounterTypes): boolean {
+  return pvp.some((p) => types.pvpLeagues.includes(p.league));
+}
+
+/** ¿Cumple el tipo "tamaño"? (XXS/XXL pedido) */
+export function matchesSize(size: number | null | undefined, types: EncounterTypes): boolean {
+  const s = extremeSize(size);
+  return s != null && types.sizes.includes(s);
+}
+
 /** ¿Cumple alguno de los tipos de encuentro? */
-export function matchesEncounterTypes(iv: number | null, pvp: readonly PvpRank[], types: EncounterTypes): boolean {
-  return matchesIv(iv, types) || pvp.some((p) => types.pvpLeagues.includes(p.league));
+export function matchesEncounterTypes(
+  iv: number | null,
+  pvp: readonly PvpRank[],
+  size: number | null | undefined,
+  types: EncounterTypes,
+): boolean {
+  return matchesIv(iv, types) || matchesPvp(pvp, types) || matchesSize(size, types);
 }
 
 /** "Súper #1 Machamp" (sin la especie si es la misma que la salvaje). */

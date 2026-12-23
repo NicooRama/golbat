@@ -5,7 +5,7 @@ import { apiKeyAuth } from "./devices/routes.js";
 import { allPokemonForms, pokemonFullName, pokemonIcon, speciesMatcher } from "./pokemonForms.js";
 import { allPokemonNames } from "./pokemonNames.js";
 import type { PvpLeague } from "./golbat.js";
-import type { EncounterTypes } from "./pvp.js";
+import type { EncounterTypes, PokemonSize } from "./pvp.js";
 
 /** Lado máximo de la zona consultable, en grados (~55 km): evita pedir "todo el mapa". */
 const MAX_SPAN_DEG = 0.5;
@@ -25,6 +25,12 @@ const querySchema = z
       .regex(/^(great|ultra|little)(,(great|ultra|little))*$/)
       .transform((s) => s.split(",") as PvpLeague[])
       .optional(),
+    /** "xxs,xxl": también los de esos tamaños */
+    sizes: z
+      .string()
+      .regex(/^(xxs|xxl)(,(xxs|xxl))*$/)
+      .transform((s) => s.split(",") as PokemonSize[])
+      .optional(),
     /** "1,4,7" */
     pokemonIds: z
       .string()
@@ -43,8 +49,8 @@ const querySchema = z
 
 /**
  * Para el mapa de la app (requiere API key):
- *   GET /pokemon?minLat&maxLat&minLon&maxLon[&minIv][&pvpLeagues=great,ultra][&pokemonIds=1,4,7][&pokemonForms=744:2737]
- *       activos en la zona. Con minIv y/o pvpLeagues: los que cumplen alguno (IV alto o top 3 PvP); sin ninguno, todos
+ *   GET /pokemon?minLat&maxLat&minLon&maxLon[&minIv][&pvpLeagues=great,ultra][&sizes=xxs,xxl][&pokemonIds=1,4,7][&pokemonForms=744:2737]
+ *       activos en la zona. Con minIv, pvpLeagues y/o sizes: los que cumplen alguno (IV alto, top 3 PvP o XXS/XXL); sin ninguno, todos
  *   GET /pokemon-forms                                                    [{ id, form, name }] formas elegibles en el filtro
  *   GET /pokemon-names                                                    [{ id, name }]
  */
@@ -58,9 +64,9 @@ export function mapRouter(spawns: ActiveSpawns, apiKey: string | null) {
       res.status(400).json({ error: "Datos inválidos", issues: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })) });
       return;
     }
-    const { minIv, pvpLeagues, pokemonIds, pokemonForms, ...bounds } = parsed.data;
+    const { minIv, pvpLeagues, sizes, pokemonIds, pokemonForms, ...bounds } = parsed.data;
     const types: EncounterTypes | undefined =
-      minIv != null || pvpLeagues ? { minIv: minIv ?? null, pvpLeagues: pvpLeagues ?? [] } : undefined;
+      minIv != null || pvpLeagues || sizes ? { minIv: minIv ?? null, pvpLeagues: pvpLeagues ?? [], sizes: sizes ?? [] } : undefined;
     const list = spawns.query(bounds, { types, species: speciesMatcher(pokemonIds, pokemonForms) }, MAX_RESULTS);
     res.json({
       now: Math.floor(Date.now() / 1000),

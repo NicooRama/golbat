@@ -85,6 +85,7 @@ export interface PokemonMessage {
   weight: number | null;
   /** m (depende del escáner: poco confiable) */
   height: number | null;
+  /** Tamaño: 1 XXS, 2 XS, 3 normal, 4 XL, 5 XXL */
   size: number | null;
   /** Clima que lo potencia (enum) */
   weather: number | null;

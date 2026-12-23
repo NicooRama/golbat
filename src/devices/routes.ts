@@ -16,7 +16,7 @@ import {
  *
  *   PUT    /devices/:id           { platform, pushToken? }   alta / actualización (idempotente)
  *   GET    /devices/:id                                      dispositivo con filtros y ubicación
- *   PATCH  /devices/:id/filters   { minIv?, boxKm?, areaShape?, ... } cambia filtros (merge)
+ *   PATCH  /devices/:id/filters   { minIv?, boxKm?, pvpBoxKm?, sizes?, ... } cambia filtros (merge)
  *   PUT    /devices/:id/location  { lat, lon, accuracy? }    actualiza la ubicación
  *   POST   /devices/:id/test                                 push de prueba igual a una real (Pokémon inventado cerca)
  *   DELETE /devices/:id                                      baja
