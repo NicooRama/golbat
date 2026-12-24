@@ -43,4 +43,11 @@ export const config = {
   minSecondsLeft: numberOr(env.MIN_SECONDS_LEFT, 60),
   /** Eventos de ejemplo por tipo y por día que se guardan en Mongo (webhook_samples). 0 = desactivado. */
   webhookSamplesPerDay: numberOr(env.WEBHOOK_SAMPLES_PER_DAY, 100),
+
+  /** poke-collection (ej. http://poke-collection-app:8080/poke-collection, sin /api). Sin URL o api key: el mapa no muestra la colección. */
+  pokeCollectionUrl: env.POKE_COLLECTION_URL ? env.POKE_COLLECTION_URL.replace(/\/+$/, "") : null,
+  /** API key de poke-collection: define de qué usuario es la colección. */
+  pokeCollectionApiKey: env.POKE_COLLECTION_API_KEY || null,
+  /** Cada cuántos segundos se vuelve a bajar la colección. */
+  pokeCollectionRefreshS: numberOr(env.POKE_COLLECTION_REFRESH_S, 60),
 };

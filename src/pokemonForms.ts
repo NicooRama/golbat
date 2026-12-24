@@ -14,6 +14,8 @@ const ICON_INDEX = `${ICON_BASE}index.json`;
 
 /** "77:2336" -> "Galarian" (sin "Normal"/"Unset") */
 const formNames = new Map<string, string>();
+/** "77:2336" -> "PONYTA_GALARIAN" (nombre de la forma en los protos; incluye "Normal" y disfraces) */
+const formProtos = new Map<string, string>();
 /** Archivos de UICONS que existen (ej. "77_f2336.webp") */
 let icons: Set<string> | null = null;
 
@@ -65,12 +67,13 @@ async function getJson<T>(url: string): Promise<T> {
 export async function loadPokemonForms(): Promise<void> {
   try {
     const [master, index] = await Promise.all([
-      getJson<{ pokemon: Record<string, { forms?: Record<string, { name?: string }> }> }>(MASTERFILE),
+      getJson<{ pokemon: Record<string, { forms?: Record<string, { name?: string; proto?: string }> }> }>(MASTERFILE),
       getJson<string[]>(ICON_INDEX),
     ]);
     for (const [id, p] of Object.entries(master.pokemon)) {
       for (const [form, f] of Object.entries(p.forms ?? {})) {
         if (f.name && !IGNORED.has(f.name)) formNames.set(`${id}:${form}`, f.name);
+        if (f.proto && f.proto !== "FORM_UNSET") formProtos.set(`${id}:${form}`, f.proto);
       }
     }
     icons = new Set(index);
@@ -89,6 +92,10 @@ export function withForm(speciesName: string, pokemonId: number, form: number | 
   const regional = REGIONAL[name];
   return regional ? `${speciesName} ${regional}` : `${speciesName} (${SPANISH[name] ?? name})`;
 }
+
+/** "PONYTA_GALARIAN" / "CHARMANDER_NORMAL", o null si no hay forma o todavía no se bajó el Masterfile. */
+export const formProto = (pokemonId: number, form: number | null | undefined): string | null =>
+  (form && formProtos.get(`${pokemonId}:${form}`)) || null;
 
 /** URL del sprite: el de la forma si UICONS lo tiene, si no el de la especie. */
 export function pokemonIcon(pokemonId: number, form: number | null | undefined): string {

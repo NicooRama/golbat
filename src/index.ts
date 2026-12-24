@@ -8,6 +8,7 @@ import type { GolbatEnvelope, PokemonMessage, RaidMessage } from "./golbat.js";
 import { MapImages } from "./mapImage.js";
 import { mapRouter } from "./mapRoutes.js";
 import { Notifier } from "./notifier.js";
+import { PokeCollection } from "./pokeCollection.js";
 import { loadPokemonForms, pokemonFullName } from "./pokemonForms.js";
 import { loadPokemonNames, pokemonName } from "./pokemonNames.js";
 import { createPushSender } from "./push/push.js";
@@ -21,6 +22,7 @@ const mapImages = new MapImages(config.publicUrl);
 const notifier = new Notifier(store, sender, mapImages);
 const spawns = new ActiveSpawns();
 const samples = new WebhookSamples(config.webhookSamplesPerDay, config.timeZone);
+const collection = new PokeCollection(config.pokeCollectionUrl, config.pokeCollectionApiKey, config.pokeCollectionRefreshS * 1000);
 
 const fmtTime = (unix: number): string =>
   unix ? new Date(unix * 1000).toLocaleTimeString("es-AR", { timeZone: config.timeZone, hour12: false }) : "?";
@@ -119,7 +121,7 @@ router.post("/", checkWebhookToken, express.json({ limit: "10mb" }), (req, res) 
 });
 
 router.get("/health", (_req, res) => {
-  res.json({ ok: true, tracked: seen.size, devices: store.size, activeSpawns: spawns.size, push: sender.mode, pushesSent: notifier.sent });
+  res.json({ ok: true, tracked: seen.size, devices: store.size, activeSpawns: spawns.size, push: sender.mode, pushesSent: notifier.sent, pokeCollection: collection.health });
 });
 
 // Imagen del mapa de una push: pública (Android la baja sin API key), el uuid no se puede adivinar
@@ -133,7 +135,7 @@ router.get("/push-map/:file", (req, res) => {
 });
 
 router.use("/devices", devicesRouter(store, notifier, config.apiKey));
-router.use(mapRouter(spawns, config.apiKey));
+router.use(mapRouter(spawns, config.apiKey, collection));
 
 app.use(config.basePath, router);
 
@@ -154,6 +156,7 @@ async function main() {
   await samples.connect(store.db);
   void loadPokemonNames();
   void loadPokemonForms();
+  collection.start();
 
   const server = app.listen(config.port, config.host, () => {
     const base = config.basePath === "/" ? "" : config.basePath;
@@ -163,6 +166,7 @@ async function main() {
     }
     if (!config.apiKey) console.warn("⚠ API_KEY no definida: la API de dispositivos responde 503");
     if (!mapImages.enabled) console.warn("⚠ PUBLIC_URL no definida: las pushes salen sin imagen del mapa");
+    if (!collection.enabled) console.warn("⚠ POKE_COLLECTION_URL / POKE_COLLECTION_API_KEY no definidas: el mapa sale sin estado de la colección");
   });
 
   const shutdown = () => {

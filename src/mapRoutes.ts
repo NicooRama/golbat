@@ -4,6 +4,7 @@ import type { ActiveSpawns } from "./activeSpawns.js";
 import { apiKeyAuth } from "./devices/routes.js";
 import { allPokemonForms, pokemonFullName, pokemonIcon, speciesMatcher } from "./pokemonForms.js";
 import { allPokemonNames } from "./pokemonNames.js";
+import type { PokeCollection } from "./pokeCollection.js";
 import type { PvpLeague } from "./golbat.js";
 import type { EncounterTypes, PokemonSize } from "./pvp.js";
 
@@ -50,11 +51,12 @@ const querySchema = z
 /**
  * Para el mapa de la app (requiere API key):
  *   GET /pokemon?minLat&maxLat&minLon&maxLon[&minIv][&pvpLeagues=great,ultra][&sizes=xxs,xxl][&pokemonIds=1,4,7][&pokemonForms=744:2737]
- *       activos en la zona. Con minIv, pvpLeagues y/o sizes: los que cumplen alguno (IV alto, top 3 PvP o XXS/XXL); sin ninguno, todos
+ *       activos en la zona. Con minIv, pvpLeagues y/o sizes: los que cumplen alguno (IV alto, top 3 PvP o XXS/XXL); sin ninguno, todos.
+ *       Cada uno trae `collection: [{ slot: "hundo"|"xxl"|"xxs", owned, total }]`: de su familia, cuántos tengo en poke-collection
  *   GET /pokemon-forms                                                    [{ id, form, name }] formas elegibles en el filtro
  *   GET /pokemon-names                                                    [{ id, name }]
  */
-export function mapRouter(spawns: ActiveSpawns, apiKey: string | null) {
+export function mapRouter(spawns: ActiveSpawns, apiKey: string | null, collection: PokeCollection) {
   const router = express.Router();
   router.use(["/pokemon", "/pokemon-names", "/pokemon-forms"], apiKeyAuth(apiKey));
 
@@ -75,6 +77,7 @@ export function mapRouter(spawns: ActiveSpawns, apiKey: string | null) {
         name: pokemonFullName(s.pokemonId, s.form),
         icon: pokemonIcon(s.pokemonId, s.form),
         pvp: s.pvp.map((p) => ({ ...p, name: pokemonFullName(p.pokemonId, p.form) })), // por si los nombres cargaron después
+        collection: collection.statusFor(s.pokemonId, s.form, s.iv, s.size),
       })),
     });
   });

@@ -39,9 +39,18 @@ Para el mapa:
 
 | Método | Ruta | |
 |---|---|---|
-| `GET` | `/golbat/pokemon?minLat&maxLat&minLon&maxLon[&minIv][&pvpLeagues=great,ultra][&sizes=xxs,xxl][&pokemonIds=1,4,7][&pokemonForms=744:2737]` | Pokémon activos en la zona (máx. 0.5° de lado, 1000 resultados, ordenados por IV). Con `minIv`, `pvpLeagues` y/o `sizes`: los que cumplen alguno; cada uno trae `size` (1 XXS … 5 XXL) y `pvp: [{ league, rank, pokemonId, form, name, cp, level, percentage }]` (top 3 por liga) |
+| `GET` | `/golbat/pokemon?minLat&maxLat&minLon&maxLon[&minIv][&pvpLeagues=great,ultra][&sizes=xxs,xxl][&pokemonIds=1,4,7][&pokemonForms=744:2737]` | Pokémon activos en la zona (máx. 0.5° de lado, 1000 resultados, ordenados por IV). Con `minIv`, `pvpLeagues` y/o `sizes`: los que cumplen alguno; cada uno trae `size` (1 XXS … 5 XXL), `pvp: [{ league, rank, pokemonId, form, name, cp, level, percentage }]` (top 3 por liga) y `collection: [{ slot, owned, total }]` (ver abajo) |
 | `GET` | `/golbat/pokemon-names` | `[{ id, name }]` para el selector de especies |
 | `GET` | `/golbat/pokemon-forms` | `[{ id, form, name }]` formas elegibles en el selector (regionales, Rockruff Crepúsculo, Unown...) |
+
+**Colección (poke-collection)**: con `POKE_COLLECTION_URL` y `POKE_COLLECTION_API_KEY`, cada Pokémon 100% (`slot: "hundo"`),
+XXL o XXS trae, de su familia evolutiva, cuántos tenés en esa casilla de tu colección de GO (`owned` de `total`; los
+"en camino" cuentan como que los tenés). La app lo pinta como una sombra: verde = toda la familia, naranja = alguno,
+rojo = ninguno. La familia es la cadena evolutiva, pero cada forma de la primera etapa va aparte con sus evoluciones:
+Vulpix de Alola → Ninetales de Alola, Meowth de Galar → Perrserker, Unown A, Shellos mar este → Gastrodon mar este.
+Raichu de Alola sigue con Pikachu (sale de él). Se busca por la forma
+(proto del Masterfile = clave del catálogo de poke-collection; disfraces y formas desconocidas usan la especie).
+La colección se baja entera de `GET /api/go/collection/family-status` cada `POKE_COLLECTION_REFRESH_S`.
 
 Filtros por defecto: `{ enabled: true, minIv: 100, boxKm: 2, areaShape: "square", pokemonIds: null }` → Pokémon 100% dentro de un
 cuadrado de 2 km de lado centrado en la última ubicación. `minIv: 0` también avisa los que no tienen IV;
@@ -103,6 +112,9 @@ types = ["pokemon_iv", "raid"]
 | `LOCATION_MAX_AGE_HOURS` | Ubicación más vieja que esto no notifica (default 6) |
 | `MIN_SECONDS_LEFT` | Pokémon con menos tiempo que esto no notifica (default 60) |
 | `WEBHOOK_SAMPLES_PER_DAY` | Eventos crudos de ejemplo que se guardan en Mongo (`webhook_samples`) por tipo y por día (default 100, `0` = no guardar). Se borran solas a los 10 días |
+| `POKE_COLLECTION_URL` | Backend de poke-collection con `/poke-collection` y sin `/api` (en el server: `http://poke-collection-app:8080/poke-collection`). Junto con `POKE_COLLECTION_API_KEY` activa el estado de la colección en el mapa |
+| `POKE_COLLECTION_API_KEY` | API key de tu usuario en poke-collection: de quién es la colección que se mira |
+| `POKE_COLLECTION_REFRESH_S` | Cada cuántos segundos se vuelve a bajar la colección (default 60) |
 | `MIN_IV` | Log de consola/Discord: solo IV ≥ este valor (0–100) |
 | `POKEMON_IDS` | Log de consola/Discord: lista de ids separados por coma, ej. `1,4,7,147` |
 | `DISCORD_WEBHOOK_URL` | Si está, reenvía cada notificación a Discord |
